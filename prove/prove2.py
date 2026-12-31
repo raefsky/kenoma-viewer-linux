@@ -169,10 +169,9 @@ brani = [os.path.join(base, "uno.wav"), os.path.join(base, "due.wav")]; suona(br
 if palco.QMediaPlayer is None: ok(False, "manca QtMultimedia")
 else:
     if shutil.which("lame"): subprocess.run(["lame", "--quiet", brani[1], brani[1][:-3] + "mp3"]); brani[1] = brani[1][:-3] + "mp3"
-    esito = []; q = palco.Durate(brani + [P("rotta.jpg")], esito.append, f); aspetta(lambda: esito, 15); ok(esito and 6.5 < esito[0] < 7.6 and len(q.note) == 2, f"durata dei brani misurata: {esito} ({os.path.basename(brani[1])})")
-
+    t = palco.secondi(brani + [P("rotta.jpg"), P("non c'è")]); ok(6.9 < t < 7.3, f"durata dei brani: {t:.2f} s ({os.path.basename(brani[1])})")
 if palco.QMediaPlayer:
-    mus = palco.Musica([P("rotta.jpg")] + brani, 0.5, f); mus.avvia(); ok(aspetta(lambda: mus.i == 2 and mus.p.position() > 300, 14), f"il brano rotto si salta, e dopo il primo parte il secondo: {mus.i}, {mus.p.position()} ms"); p0 = mus.p.position(); mus.pausa(); lascia(0.4); ok(abs(mus.p.position() - p0) < 300, "pausa"); mus.avvia(); ok(aspetta(lambda: mus.p.position() > p0 + 300, 4), "riprende"); mus.chiudi(0.3); lascia(0.6)
+    mus = palco.Musica([P("rotta.jpg")] + brani, 0.5, f); mus.avvia(); ok(aspetta(lambda: mus.i == 2 and mus.p.position() > 300, 18), f"il brano rotto si salta, e dopo il primo parte il secondo: {mus.i}, {mus.p.position()} ms, {mus.p.mediaStatus()}, {mus.p.errorString()}"); p0 = mus.p.position(); mus.pausa(); lascia(0.4); ok(abs(mus.p.position() - p0) < 300, "pausa"); mus.avvia(); ok(aspetta(lambda: mus.p.position() > p0 + 300, 4), "riprende"); mus.chiudi(0.3); lascia(0.6)
 
 print("Slideshow")
 print("       scheda grafica:", palco.scheda_grafica())

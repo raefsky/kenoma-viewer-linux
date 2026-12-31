@@ -1331,7 +1331,6 @@ class Finestra(QWidget):
         schermo = schermi[i - 1] if 0 < i <= len(schermi) else self.screen()
 
         def parti(secondi=0):
-            self.durate = None
             if self.proiettore is not None:
                 return
             if self.intero and self.intero.isVisible():
@@ -1347,7 +1346,7 @@ class Finestra(QWidget):
             self.proiettore.parti()
         brani = [b for b in s.musica if os.path.isfile(b)]
         if s.quanto_musica and brani and palco.QMediaPlayer:
-            self.durate = palco.Durate(brani, parti, self)
+            immagini.fuori(lambda: palco.secondi(brani), lambda t, e: parti(t or 0))
         else:
             parti()
 

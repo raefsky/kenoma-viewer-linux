@@ -340,6 +340,17 @@ class Musica(QObject):
         self.sfuma.valueChanged.connect(self._livello)
         self.p.mediaStatusChanged.connect(self._stato)
         self.p.errorOccurred.connect(lambda *_: self._salta())
+        self.dove, self.fermo = None, 0
+        self.guardia = QTimer(self, interval=1000, timeout=self._controlla)
+
+    def _controlla(self):
+        """Un file che non è musica può restare muto senza dare errori: dopo tre secondi fermi si passa oltre."""
+        qui = (self.i, self.p.position())
+        self.fermo = self.fermo + 1 if self.attiva and not self.chiusa and qui == self.dove else 0
+        self.dove = qui
+        if self.fermo >= 3:
+            self.fermo = 0
+            self._salta()
 
     def _livello(self, x):
         self.livello = float(x)
@@ -362,6 +373,7 @@ class Musica(QObject):
         self.attiva = True
         if not self.partito:
             self.partito = True
+            self.guardia.start()
             self._apri()
         else:
             self.p.play()
@@ -402,61 +414,21 @@ class Musica(QObject):
         QTimer.singleShot(int(secondi * 1000) + 60, self._fine)
 
     def _fine(self):
+        self.guardia.stop()
         self.p.stop()
         self.deleteLater()
 
 
-class Durate(QObject):
-    """Misura quanto durano i brani, uno alla volta."""
-    note = {}
-
-    def __init__(self, brani, poi, padre=None):
-        super().__init__(padre)
-        self.v, self.poi, self.tot, self.p = list(brani), poi, 0.0, None
-        self.tempo = QTimer(self, singleShot=True, interval=4000, timeout=lambda: self._ecco(self.ora, 0))
-        self.ora = None
-        QTimer.singleShot(0, self._prossimo)
-
-    @staticmethod
-    def _chiave(b):
+def secondi(brani):
+    """Quanto durano i brani in tutto; quelli che non si capiscono non contano."""
+    import mutagen
+    t = 0.0
+    for b in brani:
         try:
-            return b, os.stat(b).st_mtime
-        except OSError:
-            return b, 0
-
-    def _prossimo(self):
-        while self.v:
-            k = self._chiave(self.v.pop(0))
-            if k not in self.note:
-                self.ora = k
-                self.tempo.start()
-                return self._apri(k)
-            self.tot += self.note[k]
-        self.poi(self.tot)
-        self.deleteLater()
-
-    def _apri(self, k):
-        # Un lettore nuovo per ogni brano: con le versioni vecchie di Qt il secondo brano nello stesso lettore non dice la durata.
-        p, S = QMediaPlayer(self), QMediaPlayer.MediaStatus
-        u = QAudioOutput(p)
-        u.setVolume(0)
-        p.setAudioOutput(u)   # serve un'uscita, altrimenti il brano non si apre
-        p.durationChanged.connect(lambda d: self._ecco(k, d) if d > 0 else None)
-        p.mediaStatusChanged.connect(lambda s: self._ecco(k, p.duration()) if s in (S.LoadedMedia, S.BufferedMedia) and p.duration() > 0 else self._ecco(k, 0) if s == S.InvalidMedia else None)
-        p.errorOccurred.connect(lambda *_: self._ecco(k, 0))
-        self.p = p
-        p.setSource(QUrl.fromLocalFile(k[0]))
-
-    def _ecco(self, k, ms):
-        if self.ora is None or k != self.ora:
-            return
-        self.p.deleteLater()
-        if ms:
-            self.note[k] = ms / 1000
-        self.tot += ms / 1000
-        self.ora = None
-        self.tempo.stop()
-        QTimer.singleShot(0, self._prossimo)
+            t += mutagen.File(b).info.length
+        except Exception:   # non è musica, o è rovinato
+            pass
+    return t
 
 
 class Sveglio:
