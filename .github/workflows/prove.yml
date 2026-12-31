@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sistema: ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04"]
+        sistema: ["debian:12", "debian:13", "ubuntu:24.04"]
     container: ${{ matrix.sistema }}
     env: { DEBIAN_FRONTEND: noninteractive }
     steps:

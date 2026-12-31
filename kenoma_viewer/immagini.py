@@ -78,7 +78,7 @@ class _Ponte(QObject):
         poi(r, e)
 
 
-_ponte = None
+_ponte = _coda = None
 
 
 class Lavoro(QRunnable):
@@ -101,7 +101,12 @@ class Lavoro(QRunnable):
 
 def fuori(f, poi):
     """Esegue `f` fuori dal filo principale e consegna (risultato, errore) a `poi`."""
-    QThreadPool.globalInstance().start(Lavoro(f, poi))
+    global _coda
+    if _coda is None:
+        # Mai la coda comune di Qt: per disegnare la usa anche la finestra, e con Python le due attese si bloccherebbero a vicenda.
+        _coda = QThreadPool()
+        _coda.setMaxThreadCount(3)
+    _coda.start(Lavoro(f, poi))
 
 
 class Lettore(QObject):

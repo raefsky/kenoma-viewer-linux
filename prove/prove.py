@@ -18,7 +18,7 @@ import numpy as np
 from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtGui import QImage
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox
 
 import immagini_finte
 from kenoma_viewer import foto, immagini, scheda, tema
@@ -97,6 +97,13 @@ ok(immagini.leggi(P("rotta.jpg"))[0].isNull(), "foto rotta: nessuna immagine")
 h = os.path.join(base, "iphone.heic")
 if shutil.which("heif-enc") and subprocess.run(["heif-enc", "-o", h, P("foto 1.jpg")], capture_output=True).returncode == 0:
     i, m = immagini.leggi(h, 300)
+    if i.isNull():
+        try:
+            from gi.repository import GdkPixbuf
+            GdkPixbuf.Pixbuf.new_from_file(h)
+        except Exception as x:
+            print("       motivo:", x)
+        print("       ", subprocess.run("heif-info " + h + "; dpkg -l | grep -i heif | awk '{print $2,$3}'", shell=True, capture_output=True, text=True).stdout)
     ok("heic" in e and (m.width(), m.height()) == (1200, 800) and i.width() == 300, f"foto HEIC dell'iPhone ({'Qt' if 'heic' in {bytes(x).decode() for x in immagini.QImageReader.supportedImageFormats()} else 'GdkPixbuf'})")
 else:
     print("       HEIC non provato: manca chi lo crea")
@@ -116,7 +123,7 @@ S = lambda n: uscita and f.grab().save(os.path.join(uscita, n + ".png"))
 f.scegli(N("con prompt.png"))
 f.griglia.setFocus()
 QTest.keyClick(f.griglia, Qt.Key.Key_I)
-ok(aspetta(lambda: any("donna romana" in w.text() for w in f.info.findChildren(type(f.titolo)))), "I: informazioni e prompt")
+ok(aspetta(lambda: any("donna romana" in w.text() for w in f.info.findChildren(QLabel))), "I: informazioni e prompt")
 S("1-notte")
 QTest.keyClick(f.griglia, Qt.Key.Key_4)
 if f.voti.get(P("con prompt.png")) == 4:
@@ -180,6 +187,13 @@ f.close(); d = json.load(open(imp.file)); ok(d["colori"]["nome"] == "Fenice nott
 dopo = impronte(); ok(set(prima) - set(dopo) == {"foto 5.jpg"} and all(prima[k] == v for k, v in dopo.items()), "tutte le altre foto sono identiche a prima")
 scritte = [os.path.join(d, n) for d, _, v in os.walk(base) for n in v if not d.startswith(c) and "Trash" not in d and "impostazioni" not in n and n.lower().endswith((".jpg", ".png", ".webp"))]
 ok(not scritte, "nessuna miniatura scritta sul disco")
+
+print("Disegno e lettura insieme")
+f.show(); f.apri(c); t0 = time.time()
+for k in range(60):
+    f.resize(900 + k * 5, 560 + k); f.vai(1); f.scrivi_info(); app.processEvents()
+    if k % 10 == 0: f.apri_intero(); app.processEvents(); g.close()
+ok(True, f"nessun blocco, in {time.time() - t0:.1f} s"); f.close()
 
 print("Velocità")
 grande = os.path.join(base, "tante"); os.makedirs(grande)
