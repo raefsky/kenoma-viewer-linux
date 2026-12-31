@@ -692,7 +692,7 @@ class Finestra(QWidget):
         if s.prompt:
             v.append(scritta("Prompt", "titolo"))
             w = QWidget()
-            w.setLayout(riga(Tasto(None, "Copia prompt", None, lambda: self.copia_testo(s.prompt, "Prompt copiato."), pieno=True), Tasto(None, "Copia tutto", None, lambda: self.copia_testo(s.tutto, "Prompt e impostazioni copiati.")), None))
+            w.setLayout(riga(Tasto(None, "Copia prompt", None, lambda: self.copia_testo(s.prompt, "Prompt copiato."), pieno=True), Tasto(None, "Tutto", "Copia prompt e impostazioni", lambda: self.copia_testo(s.tutto, "Prompt e impostazioni copiati.")), None))
             for b in w.findChildren(Tasto):
                 b.colora(self.tema)
             v += [w, scritta(s.prompt, None, True, True)]

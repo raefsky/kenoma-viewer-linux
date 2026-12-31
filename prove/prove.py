@@ -125,6 +125,7 @@ f.griglia.setFocus()
 QTest.keyClick(f.griglia, Qt.Key.Key_I)
 ok(aspetta(lambda: any("donna romana" in w.text() for w in f.info.findChildren(QLabel))), "I: informazioni e prompt")
 S("1-notte")
+ok(f.campo.minimumSizeHint().width() <= f.info.width() - 24, "informazioni: niente tagliato a destra")
 QTest.keyClick(f.griglia, Qt.Key.Key_4)
 if f.voti.get(P("con prompt.png")) == 4:
     ok(foto.leggi_voto(P("con prompt.png")) == 4 and os.getxattr(P("con prompt.png"), "user.baloo.rating") == b"8", "tasto 4: quattro stelle, nel formato di Gwenview")
