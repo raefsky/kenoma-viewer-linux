@@ -149,7 +149,10 @@ f.usa(tema.KENOMA[0]); f.t_luci["chiaro"].click(); ok(f.colori == tema.KENOMA[3]
 QTest.keyClick(f, Qt.Key.Key_Escape); ok(not f.pan.isVisible(), "Esc chiude i colori")
 f.resize(860, 520); app.processEvents(); S("6-piccola")
 for k in range(860, 1240, 7): f.resize(k, 520 + k % 90); app.processEvents()
-f.resize(860, 520); app.processEvents(); ok(f.width() <= 900, f"finestra piccola: {f.width()} × {f.height()}"); f.resize(1240, 760)
+f.resize(860, 520); app.processEvents(); app.processEvents(); S("6-piccola")
+v = [w for w in (f.titolo, f.cerca, f.ordine, f.t_nomi, f.grandezza) if w.isVisible()]
+ok(all(a.geometry().right() < b.geometry().left() for a, b in zip(v, v[1:])) and v[-1].geometry().right() <= f.mezzo.width(), f"finestra piccola: i comandi non si accavallano ({len(v)})")
+ok(f.width() <= 900, f"finestra piccola: {f.width()} × {f.height()}"); f.resize(1240, 760)
 senza = [t.toolTip() for t in f.findChildren(Tasto) if not t.accessibleName()]
 ok(not senza, "ogni pulsante ha un nome per chi usa la voce")
 

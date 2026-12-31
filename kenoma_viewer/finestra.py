@@ -44,6 +44,15 @@ class Anteprima(QWidget):
             p.drawPixmap(QRectF((self.width() - q.width()) / 2, (self.height() - q.height()) / 2, q.width(), q.height()), m, QRectF(m.rect()))
 
 
+class Centro(Riquadro):
+    cambia = None
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.cambia:
+            self.cambia(self.width())
+
+
 class Finestra(QWidget):
     def __init__(self, impostazioni):
         super().__init__()
@@ -117,7 +126,8 @@ class Finestra(QWidget):
         self.titolo = Titolo("Kenoma Viewer", objectName="titolo")
         self.titolo.setMinimumWidth(60)
         self.cerca = QLineEdit(placeholderText="Cerca un nome", clearButtonEnabled=True, accessibleName="Cerca un nome")
-        self.cerca.setFixedWidth(180)
+        self.cerca.setMinimumWidth(90)
+        self.cerca.setMaximumWidth(180)
         self.cerca.textChanged.connect(lambda *_: self.applica())
         self.ordine = QComboBox(accessibleName="Ordine")
         self.ordine.addItems(file.ORDINI)
@@ -152,7 +162,8 @@ class Finestra(QWidget):
         self.pila = QStackedWidget()
         self.pila.addWidget(vuoto)
         self.pila.addWidget(self.griglia)
-        centro = Riquadro(self)
+        centro = self.mezzo = Centro(self)
+        centro.cambia = self.stringi
         v = QVBoxLayout(centro)
         v.setContentsMargins(10, 10, 8, 10)
         testa = riga(self.titolo, self.cerca, self.ordine, self.t_nomi, self.grandezza, stacco=8)
@@ -333,6 +344,11 @@ class Finestra(QWidget):
 
     def resizeEvent(self, e):
         self.posa_pannello()
+
+    def stringi(self, w):
+        """Se sopra le miniature non c'è posto per tutto, restano nome, ricerca e ordine."""
+        self.grandezza.setVisible(w >= 580)
+        self.t_nomi.setVisible(w >= 450)
 
     # --- Cartelle
 
@@ -676,7 +692,7 @@ class Finestra(QWidget):
         if s.prompt:
             v.append(scritta("Prompt", "titolo"))
             w = QWidget()
-            w.setLayout(riga(Tasto("copia", "Copia prompt", None, lambda: self.copia_testo(s.prompt, "Prompt copiato."), pieno=True), Tasto(None, "Copia tutto", None, lambda: self.copia_testo(s.tutto, "Prompt e impostazioni copiati.")), None))
+            w.setLayout(riga(Tasto(None, "Copia prompt", None, lambda: self.copia_testo(s.prompt, "Prompt copiato."), pieno=True), Tasto(None, "Copia tutto", None, lambda: self.copia_testo(s.tutto, "Prompt e impostazioni copiati.")), None))
             for b in w.findChildren(Tasto):
                 b.colora(self.tema)
             v += [w, scritta(s.prompt, None, True, True)]

@@ -76,7 +76,7 @@ class Tasto(QToolButton):
             self.clicked.connect(lambda *_: fai())
 
     def sizeHint(self):
-        return super().sizeHint() + QSize(8 if self.text() else 0, 0)   # con lo stile il testo verrebbe tagliato
+        return super().sizeHint() + QSize(16 if self.text() else 0, 0)   # con lo stile il testo verrebbe tagliato
 
     def minimumSizeHint(self):
         return self.sizeHint()
