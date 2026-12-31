@@ -16,6 +16,7 @@ class Intero(QWidget):
         self.setWindowTitle("Kenoma Viewer")
         self.setWindowIcon(f.windowIcon())
         self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.pronte, self.attese = OrderedDict(), set()
         self.pix = self.ridotta = None

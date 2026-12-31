@@ -42,11 +42,10 @@ Priority: optional
 Architecture: all
 Installed-Size: $(du -sk "$D/usr" | cut -f1)
 Depends: python3 (>= 3.10), python3-pyqt6, python3-numpy, python3-pil
-Recommends: qt6-image-formats-plugins, qt6-translations-l10n
-Suggests: kimageformat6-plugins
+Recommends: qt6-image-formats-plugins, qt6-translations-l10n, kimageformat6-plugins, python3-gi, gir1.2-gdkpixbuf-2.0, heif-gdk-pixbuf
 Maintainer: Kenoma Viewer <kenoma-viewer@localhost>
 Description: visualizzatore di foto con miniature, stelle e temi
  Sfoglia le cartelle, guarda le foto a schermo intero, legge i dati di
  scatto e i prompt delle immagini generate. Funziona senza rete.
 X
-mkdir -p uscita; dpkg-deb --root-owner-group --build "$D" "uscita/kenoma-viewer_${V}_all.deb"
+mkdir -p uscita; dpkg-deb -Zxz --root-owner-group --build "$D" "uscita/kenoma-viewer_${V}_all.deb"

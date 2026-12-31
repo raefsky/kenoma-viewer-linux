@@ -2,6 +2,7 @@
 import json
 import os
 import random
+import struct
 import sys
 
 from PIL import Image, ImageDraw, PngImagePlugin
@@ -25,6 +26,25 @@ def scena(seme, w=1200, h=800):
     return i
 
 
+def dati_di_scatto():
+    """Un blocco EXIF scritto a mano: le versioni vecchie di Pillow non sanno scrivere queste voci."""
+    def ifd(voci, dove):
+        testa, coda = struct.pack("<H", len(voci)), b""
+        fine = dove + 2 + 12 * len(voci) + 4
+        for k, tipo, n, v in voci:
+            if len(v) > 4:
+                testa += struct.pack("<HHII", k, tipo, n, fine + len(coda))
+                coda += v + b"\0" * (len(v) % 2)
+            else:
+                testa += struct.pack("<HHI", k, tipo, n) + v.ljust(4, b"\0")
+        return testa + b"\0" * 4 + coda
+    nome, data, corto = b"Fotocamera di prova\0", b"2026:12:31 10:00:00\0", lambda x: struct.pack("<H", x)
+    voci = lambda x: [(0x0110, 2, len(nome), nome), (0x0112, 3, 1, corto(6)), (0x8769, 4, 1, struct.pack("<I", x))]
+    prima = len(ifd(voci(0), 8)) + 8
+    altri = [(0x829A, 5, 1, struct.pack("<II", 1, 250)), (0x829D, 5, 1, struct.pack("<II", 28, 10)), (0x8827, 3, 1, corto(200)), (0x9003, 2, len(data), data)]
+    return b"Exif\0\0II*\0" + struct.pack("<I", 8) + ifd(voci(prima), 8) + ifd(altri, prima)
+
+
 def crea(c, quante=24):
     os.makedirs(c, exist_ok=True)
     p = lambda n: os.path.join(c, n)
@@ -43,10 +63,7 @@ def crea(c, quante=24):
     # Coricata nel file, diritta per l'orientamento dello scatto: sopra è rossa.
     i = Image.new("RGB", (600, 400), "blue")
     i.paste("red", (0, 0, 300, 400))
-    e = Image.Exif()
-    e[0x0112], e[0x0110] = 6, "Fotocamera di prova"
-    e.get_ifd(0x8769).update({0x829A: 0.004, 0x829D: 2.8, 0x8827: 200, 0x9003: "2026:12:31 10:00:00"})
-    i.save(p("girata.jpg"), exif=e, quality=95)
+    i.save(p("girata.jpg"), exif=dati_di_scatto(), quality=95)
     i = Image.new("RGBA", (300, 300), (0, 0, 0, 0))
     ImageDraw.Draw(i).ellipse((20, 20, 280, 280), (240, 120, 30, 255))
     i.save(p("trasparente.png"))

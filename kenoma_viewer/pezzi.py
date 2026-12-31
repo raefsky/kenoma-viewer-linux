@@ -68,12 +68,18 @@ class Tasto(QToolButton):
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setIconSize(QSize(20, 20))
         if scritta:
-            self.setText(scritta)
+            self.setText("  " + scritta if segno else scritta)
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if segno and scritta else Qt.ToolButtonStyle.ToolButtonTextOnly if scritta else Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.setToolTip(aiuto or "")
         self.setAccessibleName(scritta or aiuto or "")
         if fai:
             self.clicked.connect(lambda *_: fai())
+
+    def sizeHint(self):
+        return super().sizeHint() + QSize(8 if self.text() else 0, 0)   # con lo stile il testo verrebbe tagliato
+
+    def minimumSizeHint(self):
+        return self.sizeHint()
 
     def colora(self, t):
         if self.segno:
@@ -177,6 +183,16 @@ class Avviso(QLabel):
         self.timer.start(3500)
 
 
+class Titolo(QLabel):
+    """Un titolo che, se non ci sta, si accorcia con i puntini."""
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setPen(self.palette().color(self.foregroundRole()))
+        p.setFont(self.font())
+        p.drawText(self.rect(), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideMiddle, self.width()))
+
+
 def scritta(s="", tono=None, a_capo=False, scegli=False):
     r = QLabel(s)
     r.setTextFormat(Qt.TextFormat.PlainText)   # ciò che è scritto nei file non diventa mai HTML
@@ -219,6 +235,7 @@ def stile(t):
     QMenu::item {{ padding: 6px 22px; }}
     QMenu::item:selected {{ background: {t.sel}; }}
     QTreeWidget, QListView, QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; outline: none; }}
+    QTreeWidget {{ selection-background-color: transparent; }}
     QTreeWidget::item {{ padding: 6px 4px; border-radius: {r}px; }}
     QTreeWidget::item:hover {{ background: {t.alto}; }}
     QTreeWidget::item:selected {{ background: {t.sel}; color: {t.accT}; }}
@@ -230,7 +247,7 @@ def stile(t):
     QSlider::groove:horizontal {{ background: {t.riga}; height: 4px; border-radius: 2px; }}
     QSlider::sub-page:horizontal {{ background: {t.acc}; border-radius: 2px; }}
     QSlider::handle:horizontal {{ background: {t.ink}; width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; }}
-    QSlider:focus::handle:horizontal {{ background: {t.accT}; }}
+    QSlider::handle:horizontal:focus {{ background: {t.accT}; }}
     QDialog, QMessageBox {{ background: {t.pan}; }}
     QDialog QPushButton {{ background: {t.alto}; border: 1px solid {t.riga}; border-radius: {r}px; padding: 7px 16px; min-width: 70px; }}
     QDialog QPushButton:default {{ background: {t.acc}; color: {t.accInk}; border-color: {t.acc}; }}

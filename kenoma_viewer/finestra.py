@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QColorDialog, QComboBox, QFileDi
 from . import foto as file, immagini, scheda
 from .griglia import Disegno, Elenco, Griglia
 from .intero import Intero
-from .pezzi import RISORSE, Avviso, Riquadro, Stelle, Tasto, icona, riga, scritta, stile
+from .pezzi import RISORSE, Avviso, Riquadro, Stelle, Tasto, Titolo, icona, riga, scritta, stile
 from .tema import KENOMA, PRONTE, Colori, Tema, vetro
 
 
@@ -114,7 +114,7 @@ class Finestra(QWidget):
         v.addWidget(giu)
         self.lato.setMinimumWidth(190)
 
-        self.titolo = scritta("Kenoma Viewer", "titolo")
+        self.titolo = Titolo("Kenoma Viewer", objectName="titolo")
         self.titolo.setMinimumWidth(60)
         self.cerca = QLineEdit(placeholderText="Cerca un nome", clearButtonEnabled=True, accessibleName="Cerca un nome")
         self.cerca.setFixedWidth(180)
@@ -419,6 +419,8 @@ class Finestra(QWidget):
             self.tutte, self.voti = r
             self.applica(scegli)
             self.imp.scrivi(ultima=p)
+            if nuova and not self.cerca.hasFocus():
+                self.griglia.setFocus()
             if intero and self.scelta:
                 self.apri_intero()
         immagini.fuori(leggi, poi)
@@ -560,6 +562,10 @@ class Finestra(QWidget):
 
     def cestina_subito(self, v):
         no, i, via = 0, self.corrente, set()
+        try:   # su un utente nuovo la cartella che contiene il Cestino può mancare
+            os.makedirs(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), mode=0o700, exist_ok=True)
+        except OSError:
+            pass
         for x in v:
             r = QFile.moveToTrash(x.percorso)
             if r[0] if isinstance(r, tuple) else r:
@@ -642,6 +648,7 @@ class Finestra(QWidget):
         while self.voci.count():
             i = self.voci.takeAt(0)
             if i.widget():
+                i.widget().hide()
                 i.widget().deleteLater()
         for w in v:
             self.voci.addWidget(w)
@@ -723,6 +730,7 @@ class Finestra(QWidget):
         self.intero.mostra(self.scelta)
         self.intero.svegliati()
         self.intero.activateWindow()
+        self.intero.setFocus()   # così lo spazio passa alla foto dopo, non preme un pulsante
 
     def tornato(self):
         self.activateWindow()

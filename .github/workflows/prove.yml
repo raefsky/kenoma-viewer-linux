@@ -32,8 +32,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: pacchetto, path: uscita }
       - name: Installa come farebbe una persona
-        run: apt-get update -qq && apt-get install -y -qq ./uscita/*.deb >/tmp/apt.txt 2>&1 || { tail -30 /tmp/apt.txt; exit 1; }
-      - run: apt-get install -y -qq xvfb xauth >/dev/null 2>&1; useradd -m prova; mkdir -p schermate; chown -R prova schermate; kenoma-viewer --version
+        run: apt-get update -qq && apt-get install -y ./uscita/*.deb >/tmp/apt.txt 2>&1 || { tail -30 /tmp/apt.txt; apt-cache policy python3-pyqt6 python3-numpy python3-pil; exit 1; }
+      - run: apt-get install -y -qq xvfb xauth libheif-examples >/dev/null 2>&1; apt-get install -y -qq libheif-plugin-x265 >/dev/null 2>&1 || true; useradd -m prova; mkdir -p schermate; chown -R prova schermate; kenoma-viewer --version
       - run: su prova -c 'USCITA=schermate timeout 240 xvfb-run -a -s "-screen 0 1366x768x24" python3 prove/prove.py'
       - run: apt-get remove -y -qq kenoma-viewer >/dev/null 2>&1; test ! -e /usr/share/kenoma-viewer && echo "tolto senza resti"
       - id: nome

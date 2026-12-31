@@ -67,10 +67,12 @@ class Disegno(QStyledItemDelegate):
         dentro = fuori.adjusted(8, 8, -8, -8 - giu)
         k = f.devicePixelRatioF()
         m = f.lettore.miniatura(x, 512 if max(dentro.width(), dentro.height()) * k <= 512 else 1024)
+        basso, sinistra = dentro.bottom(), fuori.left() + 11
         if m is not None:
             q = QSize(m.width(), m.height()).scaled(dentro.size().toSize(), Qt.AspectRatioMode.KeepAspectRatio)
             q = QSize(min(q.width(), m.width()), min(q.height(), m.height()))   # le foto piccole non si gonfiano
             a = QRectF(dentro.center().x() - q.width() / 2, dentro.center().y() - q.height() / 2, q.width(), q.height())
+            basso, sinistra = a.bottom(), a.left() + 4
             s = QPainterPath()
             s.addRoundedRect(a, r * 0.7, r * 0.7)
             p.setClipPath(s)
@@ -82,10 +84,10 @@ class Disegno(QStyledItemDelegate):
         n = f.voti.get(x.percorso, 0)
         if n:
             s = QPainterPath()
-            s.addRoundedRect(QRectF(fuori.left() + 11, dentro.bottom() - 21, 12 + n * 14, 18), 9, 9)
+            s.addRoundedRect(QRectF(sinistra, basso - 22, 12 + n * 14, 18), 9, 9)
             p.fillPath(s, QColor(t.pan))
             for j in range(n):
-                p.fillPath(stella(fuori.left() + 24 + j * 14, dentro.bottom() - 11.5, 6), QColor(t.accT))
+                p.fillPath(stella(sinistra + 13 + j * 14, basso - 12.5, 6), QColor(t.accT))
         if f.nomi:
             p.setPen(QColor(t.ink if scelta else t.dim))
             g = QRect(int(fuori.left()) + 8, int(fuori.bottom()) - 28, int(fuori.width()) - 16, 22)
@@ -118,9 +120,12 @@ class Griglia(QListView):
 
     def distribuisci(self):
         """Le colonne riempiono la larghezza, senza buchi a destra."""
-        w = max(120, self.viewport().width() - 2)
-        n = max(1, w // (self.lato + 26))
-        self.setGridSize(QSize(w // n, int(self.lato * 0.78) + 26 + (26 if self.f.nomi else 0)))
+        # Il posto della barra di scorrimento è sempre contato: se la misura dipendesse da lei, le due cose si rincorrerebbero senza fine.
+        w = max(120, self.width() - 14)
+        n = max(1, round(w / (self.lato + 26)))
+        q = QSize(w // n, int((w // n - 26) * 0.74) + 26 + (26 if self.f.nomi else 0))
+        if q != self.gridSize():
+            self.setGridSize(q)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)

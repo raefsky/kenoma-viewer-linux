@@ -1,8 +1,10 @@
 """Prove automatiche: si lanciano con l'app installata e uno schermo (anche finto, con xvfb-run)."""
+import faulthandler
 import hashlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -46,6 +48,7 @@ def impronte():
     return {n: hashlib.sha256(open(os.path.join(c, n), "rb").read()).hexdigest() for n in os.listdir(c) if os.path.isfile(os.path.join(c, n))}
 
 
+faulthandler.dump_traceback_later(100, exit=True)   # se qualcosa si blocca, dice dove
 errori = []
 sys.excepthook = lambda *a: (errori.append(a[1]), sys.__excepthook__(*a))
 app = QApplication(["prove"])
@@ -91,6 +94,13 @@ i, m = immagini.leggi(P("girata.jpg"), 200)
 ok((m.width(), m.height()) == (400, 600) and i.pixelColor(i.width() // 2, 10).red() > 200 and i.pixelColor(i.width() // 2, i.height() - 10).blue() > 200, "raddrizzata secondo lo scatto")
 ok(immagini.leggi(P("rotta.jpg"))[0].isNull(), "foto rotta: nessuna immagine")
 
+h = os.path.join(base, "iphone.heic")
+if shutil.which("heif-enc") and subprocess.run(["heif-enc", "-o", h, P("foto 1.jpg")], capture_output=True).returncode == 0:
+    i, m = immagini.leggi(h, 300)
+    ok("heic" in e and (m.width(), m.height()) == (1200, 800) and i.width() == 300, f"foto HEIC dell'iPhone ({'Qt' if 'heic' in {bytes(x).decode() for x in immagini.QImageReader.supportedImageFormats()} else 'GdkPixbuf'})")
+else:
+    print("       HEIC non provato: manca chi lo crea")
+
 print("Finestra")
 imp = foto.Impostazioni()
 f = Finestra(imp)
@@ -130,7 +140,9 @@ f.pannello_colori(); app.processEvents(); S("5-colori")
 ok(f.pan.isVisible() and f.pan.geometry().bottom() < f.height(), "il pannello Colori sta nella finestra")
 f.usa(tema.KENOMA[0]); f.t_luci["chiaro"].click(); ok(f.colori == tema.KENOMA[3], "luce chiara: passa allo sfondo di giorno"); f.usa(tema.KENOMA[0])
 QTest.keyClick(f, Qt.Key.Key_Escape); ok(not f.pan.isVisible(), "Esc chiude i colori")
-f.resize(860, 520); app.processEvents(); S("6-piccola"); ok(f.width() <= 900, f"finestra piccola: {f.width()} × {f.height()}"); f.resize(1240, 760)
+f.resize(860, 520); app.processEvents(); S("6-piccola")
+for k in range(860, 1240, 7): f.resize(k, 520 + k % 90); app.processEvents()
+f.resize(860, 520); app.processEvents(); ok(f.width() <= 900, f"finestra piccola: {f.width()} × {f.height()}"); f.resize(1240, 760)
 senza = [t.toolTip() for t in f.findChildren(Tasto) if not t.accessibleName()]
 ok(not senza, "ogni pulsante ha un nome per chi usa la voce")
 

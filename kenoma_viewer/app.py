@@ -29,8 +29,9 @@ def avvia(argomenti=None):
     m = f.imp.leggi("finestra", [1240, 800, False])
     try:
         area = f.screen().availableGeometry()
-        f.resize(min(int(m[0]), area.width()), min(int(m[1]), area.height()))
-        f.showMaximized() if m[2] or area.width() < 1240 else f.show()
+        f.resize(min(int(m[0]), area.width() - 12), min(int(m[1]), area.height() - 48))   # resta posto per la cornice
+        f.move(area.x() + (area.width() - f.width()) // 2, area.y() + max(0, area.height() - f.height() - 40) // 2)
+        f.showMaximized() if m[2] or area.width() < 1100 else f.show()
     except (IndexError, TypeError, ValueError):
         f.show()
     da_aprire = [x for x in v if not x.startswith("--")]

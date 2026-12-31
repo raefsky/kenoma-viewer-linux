@@ -1,5 +1,7 @@
 """Lettura delle immagini, sempre fuori dal filo principale. Niente viene scritto su disco: le miniature stanno solo in memoria."""
+import os
 from collections import OrderedDict
+from functools import lru_cache
 
 from PyQt6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QColorSpace, QImage, QImageReader, QPixmap
@@ -9,7 +11,31 @@ ESCLUSI = {"svg", "svgz", "pdf"}   # non sono fotografie
 
 
 def estensioni():
-    return {bytes(f).decode().lower() for f in QImageReader.supportedImageFormats()} - ESCLUSI
+    return ({bytes(f).decode().lower() for f in QImageReader.supportedImageFormats()} | set(_altri())) - ESCLUSI
+
+
+@lru_cache(maxsize=1)
+def _altri():
+    """HEIC e AVIF, dove Qt non li legge ancora, passano dalla libreria usata da XFCE e GNOME."""
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf
+        return tuple(e for f in GdkPixbuf.Pixbuf.get_formats() for e in f.get_extensions() if e in ("heic", "heif", "avif"))
+    except (ImportError, ValueError):
+        return ()
+
+
+def _con_gdk(percorso):
+    if os.path.splitext(percorso)[1][1:].lower() not in _altri():
+        return QImage()
+    from gi.repository import GdkPixbuf, GLib
+    try:
+        p = GdkPixbuf.Pixbuf.new_from_file(percorso)
+    except GLib.Error:
+        return QImage()
+    b = p.get_pixels()
+    return QImage(b, p.get_width(), p.get_height(), p.get_rowstride(), QImage.Format.Format_RGBA8888 if p.get_has_alpha() else QImage.Format.Format_RGB888).copy()
 
 
 def leggi(percorso, lato=0):
@@ -21,6 +47,9 @@ def leggi(percorso, lato=0):
     if lato and m.isValid() and max(m.width(), m.height()) > lato:
         r.setScaledSize(m.scaled(lato, lato, Qt.AspectRatioMode.KeepAspectRatio).expandedTo(QSize(1, 1)))
     i = r.read()
+    if i.isNull():
+        i = _con_gdk(percorso)
+        m = i.size()
     if i.isNull():
         return i, QSize()
     if not m.isValid():
