@@ -1,0 +1,65 @@
+"""Crea immagini di prova: niente foto vere in questo archivio."""
+import json
+import os
+import random
+import sys
+
+from PIL import Image, ImageDraw, PngImagePlugin
+
+A1111 = "una donna romana, luce del tramonto\nNegative prompt: sfocato, brutto\nSteps: 9, Sampler: Euler a, CFG scale: 1.5, Seed: 12345, Size: 768x576, Model: z_image"
+COMFY = {"3": {"class_type": "KSampler", "inputs": {"seed": 77, "steps": 8, "cfg": 1.0, "sampler_name": "euler", "positive": ["6", 0], "negative": ["7", 0]}},
+         "6": {"class_type": "CLIPTextEncode", "inputs": {"text": "un tempio al mattino"}}, "7": {"class_type": "CLIPTextEncode", "inputs": {"text": "pioggia"}}}
+XMP = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/"><exif:UserComment><rdf:Alt><rdf:li xml:lang="x-default">%s</rdf:li></rdf:Alt></exif:UserComment></rdf:Description></rdf:RDF></x:xmpmeta>'
+
+
+def scena(seme, w=1200, h=800):
+    r = random.Random(seme)
+    a, b = [tuple(r.randrange(20, 235) for _ in range(3)) for _ in range(2)]
+    i = Image.new("RGB", (w, h))
+    d = ImageDraw.Draw(i)
+    for y in range(h):
+        d.line((0, y, w, y), tuple(int(p + (q - p) * y / h) for p, q in zip(a, b)))
+    for _ in range(9):
+        x, y, z = r.randrange(w), r.randrange(h), r.randrange(w // 14, w // 4)
+        d.ellipse((x - z, y - z, x + z, y + z), tuple(r.randrange(256) for _ in range(3)))
+    return i
+
+
+def crea(c, quante=24):
+    os.makedirs(c, exist_ok=True)
+    p = lambda n: os.path.join(c, n)
+    for k in range(quante):
+        w, h = ((1200, 800), (800, 1200), (900, 900))[k % 3]
+        scena(k, w, h).save(p(f"foto {k + 1}.jpg"), quality=88)
+    n = PngImagePlugin.PngInfo()
+    n.add_text("parameters", A1111)
+    scena(100).save(p("con prompt.png"), pnginfo=n)
+    n = PngImagePlugin.PngInfo()
+    n.add_text("prompt", json.dumps(COMFY), zip=True)
+    scena(101).save(p("comfy è qui.png"), pnginfo=n)
+    n = PngImagePlugin.PngInfo()
+    n.add_itxt("XML:com.adobe.xmp", XMP % json.dumps({"c": "una geisha a Kyoto", "uc": "folla", "seed": 5, "model": "z"}).replace("&", "&amp;").replace('"', "&quot;"))
+    scena(102).save(p("draw things.png"), pnginfo=n)
+    # Coricata nel file, diritta per l'orientamento dello scatto: sopra è rossa.
+    i = Image.new("RGB", (600, 400), "blue")
+    i.paste("red", (0, 0, 300, 400))
+    e = Image.Exif()
+    e[0x0112], e[0x0110] = 6, "Fotocamera di prova"
+    e.get_ifd(0x8769).update({0x829A: 0.004, 0x829D: 2.8, 0x8827: 200, 0x9003: "2026:12:31 10:00:00"})
+    i.save(p("girata.jpg"), exif=e, quality=95)
+    i = Image.new("RGBA", (300, 300), (0, 0, 0, 0))
+    ImageDraw.Draw(i).ellipse((20, 20, 280, 280), (240, 120, 30, 255))
+    i.save(p("trasparente.png"))
+    scena(103, 6000, 4000).save(p("grande.jpg"), quality=80)
+    scena(104).save(p("moderna.webp"))
+    scena(105).save(p("vecchia.tiff"))
+    with open(p("rotta.jpg"), "wb") as f:
+        f.write(b"\xff\xd8\xff non sono una foto")
+    with open(p("appunti.txt"), "w") as f:
+        f.write("niente")
+    os.makedirs(p("Sottocartella"), exist_ok=True)
+    scena(106).save(os.path.join(p("Sottocartella"), "dentro.jpg"))
+
+
+if __name__ == "__main__":
+    crea(sys.argv[1])

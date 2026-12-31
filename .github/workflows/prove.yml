@@ -1,0 +1,59 @@
+name: Pacchetto e prove
+on:
+  push:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: prove
+  cancel-in-progress: true
+jobs:
+  pacchetto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./costruisci-deb.sh && dpkg-deb --info uscita/*.deb && dpkg-deb --contents uscita/*.deb
+      - uses: actions/upload-artifact@v4
+        with: { name: pacchetto, path: uscita/*.deb, retention-days: 14 }
+  prove:
+    needs: pacchetto
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04"]
+    container: ${{ matrix.sistema }}
+    env: { DEBIAN_FRONTEND: noninteractive }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pacchetto, path: uscita }
+      - name: Installa come farebbe una persona
+        run: apt-get update -qq && apt-get install -y -qq ./uscita/*.deb >/tmp/apt.txt 2>&1 || { tail -30 /tmp/apt.txt; exit 1; }
+      - run: apt-get install -y -qq xvfb xauth >/dev/null 2>&1; useradd -m prova; mkdir -p schermate; chown -R prova schermate; kenoma-viewer --version
+      - run: su prova -c 'USCITA=schermate timeout 240 xvfb-run -a -s "-screen 0 1366x768x24" python3 prove/prove.py'
+      - run: apt-get remove -y -qq kenoma-viewer >/dev/null 2>&1; test ! -e /usr/share/kenoma-viewer && echo "tolto senza resti"
+      - id: nome
+        if: always()
+        run: echo "n=$(echo '${{ matrix.sistema }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "schermate-${{ steps.nome.outputs.n }}", path: schermate, retention-days: 5 }
+  xfce:
+    needs: pacchetto
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container: debian:13
+    env: { DEBIAN_FRONTEND: noninteractive }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pacchetto, path: uscita }
+      - run: apt-get update -qq && apt-get install -y -qq ./uscita/*.deb xfce4 xvfb dbus-x11 scrot xdotool x11-utils procps fonts-noto-core >/tmp/apt.txt 2>&1 || { tail -30 /tmp/apt.txt; exit 1; }
+      - run: useradd -m prova; mkdir -p schermate; chown -R prova schermate; su - prova -c "cd $PWD && timeout 150 bash prove/xfce.sh $PWD/schermate"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: schermate-xfce, path: schermate, retention-days: 5 }

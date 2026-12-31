@@ -1,0 +1,17 @@
+#!/bin/bash
+# Apre il programma installato dentro una vera sessione XFCE e ne fa le schermate.
+set -u; U=${1:?cartella}; mkdir -p "$U"; F=$HOME/Immagini; python3 prove/immagini_finte.py "$F"
+export DISPLAY=:7 LANG=C.UTF-8 NO_AT_BRIDGE=1; Xvfb :7 -screen 0 1366x768x24 >/dev/null 2>&1 & X=$!; sleep 1
+mkdir -p "$HOME/.config"; echo 'XDG_PICTURES_DIR="$HOME/Immagini"' > "$HOME/.config/user-dirs.dirs"
+dbus-run-session -- bash -c '
+ xfce4-session >/dev/null 2>&1 & S=$!
+ for i in $(seq 40); do pgrep -x xfwm4 >/dev/null && pgrep -x xfce4-panel >/dev/null && break; sleep 0.5; done; sleep 3
+ kenoma-viewer "$1" 2>"$2/errori.txt" & P=$!
+ for i in $(seq 40); do W=$(xdotool search --onlyvisible --name "Kenoma Viewer" 2>/dev/null | tail -1); [ -n "$W" ] && break; sleep 0.25; done
+ sleep 3; scrot -o "$2/xfce-1-finestra.png"; xdotool getwindowname "$W"; xprop -id "$W" WM_CLASS
+ xdotool key i; sleep 2; scrot -o "$2/xfce-2-informazioni.png"
+ xdotool key ctrl+k; sleep 1; scrot -o "$2/xfce-3-colori.png"; xdotool key Escape; sleep 0.5
+ xdotool key Return; sleep 2; scrot -o "$2/xfce-4-intero.png"; xdotool key Right; sleep 1.5; scrot -o "$2/xfce-5-successiva.png"; xdotool key Escape; sleep 1.5; scrot -o "$2/xfce-6-tornato.png"
+ xdotool key Delete; sleep 1; scrot -o "$2/xfce-7-cestino.png"; xdotool key Escape; sleep 0.5
+ kill -0 $P && echo "ancora in funzione"; xdotool key ctrl+q; sleep 2; kill -0 $P 2>/dev/null && { echo "NO: non si chiude"; exit 1; }; echo "chiuso bene"; kill $S
+' _ "$F" "$U"; R=$?; kill $X; echo "--- messaggi"; cat "$U/errori.txt"; grep -q Traceback "$U/errori.txt" && R=1; exit $R

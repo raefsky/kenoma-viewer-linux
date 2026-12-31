@@ -1,0 +1,238 @@
+"""I mattoncini dell'interfaccia: riquadri, pulsanti con icone disegnate qui, stelle, avvisi."""
+import math
+import os
+
+from PyQt6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QToolButton, QWidget
+
+RISORSE = os.path.join(os.path.dirname(__file__), "risorse")
+
+
+def _icona(nome, p):
+    """Disegna su un quadrato di 24 punti."""
+    L, R, E = (lambda *q: p.drawPolyline(QPolygonF([QPointF(*x) for x in q]))), (lambda x, y, w, h, r=2.5: p.drawRoundedRect(QRectF(x, y, w, h), r, r)), (lambda x, y, r: p.drawEllipse(QPointF(x, y), r, r))
+    if nome == "colonna":
+        R(3, 5, 18, 14); L((9, 5), (9, 19))
+    elif nome == "cartella":
+        L((3, 18), (3, 6), (9, 6), (11, 8.5), (21, 8.5), (21, 18), (3, 18))
+    elif nome == "intero":
+        L((14, 4), (20, 4), (20, 10)); L((20, 4), (13.5, 10.5)); L((10, 20), (4, 20), (4, 14)); L((4, 20), (10.5, 13.5))
+    elif nome == "cestino":
+        L((4, 6.5), (20, 6.5)); L((9, 6.5), (9, 4), (15, 4), (15, 6.5)); L((6, 6.5), (7, 20), (17, 20), (18, 6.5)); L((10, 10), (10.4, 16.5)); L((14, 10), (13.6, 16.5))
+    elif nome == "info":
+        E(12, 12, 8.5); L((12, 11), (12, 16.5)); p.drawPoint(QPointF(12, 7.8))
+    elif nome == "colori":
+        E(12, 12, 8.5); [p.drawPoint(QPointF(*q)) for q in ((8.3, 10), (12, 7.6), (15.7, 10), (8.8, 14.4))]
+    elif nome == "sinistra":
+        L((14.5, 5), (8, 12), (14.5, 19))
+    elif nome == "destra":
+        L((9.5, 5), (16, 12), (9.5, 19))
+    elif nome == "chiudi":
+        L((6, 6), (18, 18)); L((18, 6), (6, 18))
+    elif nome in ("meno", "piu", "reale"):
+        E(10.5, 10.5, 6.5); L((15.3, 15.3), (20.5, 20.5))
+        if nome != "reale":
+            L((7.8, 10.5), (13.2, 10.5))
+        if nome == "piu":
+            L((10.5, 7.8), (10.5, 13.2))
+        if nome == "reale":
+            L((9.4, 8.6), (10.8, 7.6), (10.8, 13.4))
+    elif nome == "copia":
+        R(8, 8, 12, 12); L((16, 8), (16, 4), (4, 4), (4, 16), (8, 16))
+
+
+def icona(nome, colore, lato=20):
+    v = QIcon()
+    for k in (1, 2):
+        m = QPixmap(lato * k, lato * k)
+        m.setDevicePixelRatio(k)
+        m.fill(Qt.GlobalColor.transparent)
+        p = QPainter(m)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.scale(lato / 24, lato / 24)
+        p.setPen(QPen(QColor(colore), 1.9, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        _icona(nome, p)
+        p.end()
+        v.addPixmap(m)
+    return v
+
+
+class Tasto(QToolButton):
+    def __init__(self, segno=None, scritta=None, aiuto=None, fai=None, pieno=False, padre=None):
+        super().__init__(padre)
+        self.segno, self.pieno = segno, pieno
+        self.setAutoRaise(True)
+        self.setProperty("pieno", pieno)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setIconSize(QSize(20, 20))
+        if scritta:
+            self.setText(scritta)
+        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if segno and scritta else Qt.ToolButtonStyle.ToolButtonTextOnly if scritta else Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self.setToolTip(aiuto or "")
+        self.setAccessibleName(scritta or aiuto or "")
+        if fai:
+            self.clicked.connect(lambda *_: fai())
+
+    def colora(self, t):
+        if self.segno:
+            self.setIcon(icona(self.segno, t.accInk if self.pieno else t.accT if self.isChecked() else t.ink))
+
+
+def stella(cx, cy, r):
+    s = QPainterPath()
+    for i in range(10):
+        a, q = -math.pi / 2 + i * math.pi / 5, r if i % 2 == 0 else r * 0.46
+        x = QPointF(cx + q * math.cos(a), cy + q * math.sin(a))
+        s.lineTo(x) if i else s.moveTo(x)
+    s.closeSubpath()
+    return s
+
+
+class Stelle(QWidget):
+    scelto = pyqtSignal(int)
+
+    def __init__(self, padre=None):
+        super().__init__(padre)
+        self.voto, self.tema, self.sopra = 0, None, 0
+        self.setFixedSize(130, 26)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.mostra(0)
+
+    def mostra(self, n):
+        self.voto = n
+        self.setAccessibleName(f"{n} stelle su 5")
+        self.setToolTip("Clicca per dare le stelle (tasti da 0 a 5)")
+        self.update()
+
+    def _quale(self, e):
+        return min(5, max(1, int(e.position().x() // 26) + 1))
+
+    def mouseMoveEvent(self, e):
+        self.sopra = self._quale(e)
+        self.update()
+
+    def leaveEvent(self, e):
+        self.sopra = 0
+        self.update()
+
+    def mousePressEvent(self, e):
+        n = self._quale(e)
+        self.scelto.emit(0 if n == self.voto else n)
+
+    def paintEvent(self, e):
+        if not self.tema:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for i in range(5):
+            piena = i < self.voto
+            p.setPen(QPen(QColor(self.tema.accT if piena or i < self.sopra else self.tema.dim), 1.5))
+            p.setBrush(QColor(self.tema.accT) if piena else Qt.BrushStyle.NoBrush)
+            p.drawPath(stella(13 + i * 26, 13.5, 9))
+
+
+class Riquadro(QWidget):
+    """Un riquadro arrotondato: vetro allineato allo sfondo della finestra, oppure colore pieno."""
+
+    def __init__(self, finestra, padre=None, pieno=False):
+        super().__init__(padre or finestra)
+        self.f, self.pieno = finestra, pieno
+
+    def paintEvent(self, e):
+        t = self.f.tema
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        s = QPainterPath()
+        s.addRoundedRect(QRectF(self.rect()), t.r, t.r)
+        v = None if self.pieno else self.f.vetro_grande()
+        if v is None:
+            p.fillPath(s, QColor(t.pan))
+        else:
+            p.setClipPath(s)
+            p.drawPixmap(-self.mapTo(self.f, QPoint(0, 0)), v)
+        if self.pieno:
+            p.setClipping(False)
+            p.setPen(QColor(t.riga))
+            p.drawPath(s)
+
+
+class Avviso(QLabel):
+    def __init__(self, padre):
+        super().__init__(padre)
+        self.setObjectName("avviso")
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.timer = QTimer(self, singleShot=True, timeout=self.hide)
+        self.hide()
+
+    def di(self, s):
+        self.setText(s)
+        self.adjustSize()
+        g = self.parentWidget()
+        self.move((g.width() - self.width()) // 2, g.height() - self.height() - 58)
+        self.show()
+        self.raise_()
+        self.timer.start(3500)
+
+
+def scritta(s="", tono=None, a_capo=False, scegli=False):
+    r = QLabel(s)
+    r.setTextFormat(Qt.TextFormat.PlainText)   # ciò che è scritto nei file non diventa mai HTML
+    if tono:
+        r.setObjectName(tono)
+    r.setWordWrap(a_capo)
+    if scegli:
+        r.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    return r
+
+
+def riga(*v, stacco=6):
+    x = QHBoxLayout()
+    x.setContentsMargins(0, 0, 0, 0)
+    x.setSpacing(stacco)
+    for w in v:
+        x.addStretch(1) if w is None else x.addWidget(w)
+    return x
+
+
+def stile(t):
+    r = max(0, min(14, int(t.r * 0.7)))
+    return f"""
+    QWidget {{ color: {t.ink}; font-size: 14px; }}
+    QToolTip {{ background: {t.alto}; color: {t.ink}; border: 1px solid {t.riga}; padding: 4px; }}
+    QLabel#titolo {{ font-size: 20px; font-weight: bold; }}
+    QLabel#capo {{ font-size: 13px; font-weight: 600; color: {t.dim}; }}
+    QLabel#dim {{ font-size: 13px; color: {t.dim}; }}
+    QLabel#avviso {{ background: {t.alto}; border: 1px solid {t.riga}; border-radius: {r}px; padding: 10px 18px; }}
+    QToolButton {{ background: transparent; border: none; border-radius: {r}px; padding: 7px 9px; }}
+    QToolButton:hover {{ background: {t.alto}; }}
+    QToolButton:checked {{ background: {t.sel}; color: {t.accT}; font-weight: 600; }}
+    QToolButton:focus {{ border: 1px solid {t.accT}; padding: 6px 8px; }}
+    QToolButton[pieno="true"] {{ background: {t.acc}; color: {t.accInk}; font-weight: 600; padding: 7px 15px; }}
+    QLineEdit {{ background: {t.alto}; border: 1px solid transparent; border-radius: {r}px; padding: 6px 10px; selection-background-color: {t.acc}; selection-color: {t.accInk}; }}
+    QLineEdit:focus {{ border-color: {t.accT}; }}
+    QComboBox {{ background: {t.alto}; border: none; border-radius: {r}px; padding: 6px 10px; }}
+    QComboBox::drop-down {{ border: none; width: 18px; }}
+    QComboBox QAbstractItemView, QMenu {{ background: {t.pan}; border: 1px solid {t.riga}; selection-background-color: {t.sel}; selection-color: {t.ink}; }}
+    QMenu::item {{ padding: 6px 22px; }}
+    QMenu::item:selected {{ background: {t.sel}; }}
+    QTreeWidget, QListView, QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; outline: none; }}
+    QTreeWidget::item {{ padding: 6px 4px; border-radius: {r}px; }}
+    QTreeWidget::item:hover {{ background: {t.alto}; }}
+    QTreeWidget::item:selected {{ background: {t.sel}; color: {t.accT}; }}
+    QScrollBar:vertical {{ background: transparent; width: 10px; margin: 0; }}
+    QScrollBar::handle:vertical {{ background: {t.riga}; border-radius: 4px; min-height: 36px; margin: 1px; }}
+    QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
+    QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+    QScrollBar:horizontal {{ height: 0; }}
+    QSlider::groove:horizontal {{ background: {t.riga}; height: 4px; border-radius: 2px; }}
+    QSlider::sub-page:horizontal {{ background: {t.acc}; border-radius: 2px; }}
+    QSlider::handle:horizontal {{ background: {t.ink}; width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; }}
+    QSlider:focus::handle:horizontal {{ background: {t.accT}; }}
+    QDialog, QMessageBox {{ background: {t.pan}; }}
+    QDialog QPushButton {{ background: {t.alto}; border: 1px solid {t.riga}; border-radius: {r}px; padding: 7px 16px; min-width: 70px; }}
+    QDialog QPushButton:default {{ background: {t.acc}; color: {t.accInk}; border-color: {t.acc}; }}
+    QSplitter::handle {{ background: transparent; }}
+    """
