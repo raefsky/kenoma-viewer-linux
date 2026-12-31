@@ -469,6 +469,7 @@ class Finestra(QWidget):
 
     def apri_pannello(self, q):
         """Apre un pannello, o lo chiude se è già aperto; ce n'è uno solo per volta."""
+        QTimer.singleShot(0, self.posa_pannello)   # le righe appena create prendono la misura giusta solo dopo
         for p, t in self.pannelli:
             p.setVisible(p is q and not p.isVisible())
             t.setChecked(p.isVisible() or t is self.t_filtri and self.filtro.attivo)
@@ -1007,6 +1008,7 @@ class Finestra(QWidget):
         self.t_filtri.setChecked(f.attivo or self.pan_filtri.isVisible())
         self.t_filtri.colora(self.tema)
         self.posa_pannello()
+        QTimer.singleShot(0, self.posa_pannello)
 
     def filtra_categoria(self, n):
         v = self.filtro.categorie
@@ -1055,7 +1057,7 @@ class Finestra(QWidget):
             i.setToolTip(f"Mostra tutte le foto di «{c}»")
             self.lista.addItem(i)
             i.setSelected(c == self.in_categoria)
-        self.lista.setFixedHeight(min(5, len(n)) * 31 + 2)
+        self.lista.setFixedHeight(min(5, len(n)) * max(30, self.lista.sizeHintForRow(0)) + 4)
         self.lista.setVisible(bool(n))
 
     def chiedi_nome(self, titolo, prima=""):
@@ -1178,7 +1180,7 @@ class Finestra(QWidget):
             self.catalogo.salva()
             self.filtro = replace(self.filtro, categorie=())
             self.elenca_categorie()
-            self.di(f"{no} foto non raggiungibili tengono ancora «{vecchio}»." if no else "Categoria rinominata." if nuovo else "Categoria eliminata.")
+            self.di((f"1 foto non è raggiungibile e tiene ancora «{vecchio}»." if no == 1 else f"{no} foto non sono raggiungibili e tengono ancora «{vecchio}».") if no else "Categoria rinominata." if nuovo else "Categoria eliminata.")
             if qui:
                 self.apri(categorie.SCHEMA + nuovo if nuovo else self.imp.leggi("ultima", "") or os.path.expanduser("~"))
             else:

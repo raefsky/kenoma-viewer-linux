@@ -413,7 +413,10 @@ class Durate(QObject):
     def __init__(self, brani, poi, padre=None):
         super().__init__(padre)
         self.v, self.poi, self.tot = list(brani), poi, 0.0
-        self.p = QMediaPlayer(self)
+        self.p, self.muta = QMediaPlayer(self), QAudioOutput(self)
+        self.muta.setVolume(0)
+        self.p.setAudioOutput(self.muta)   # senza un'uscita, le versioni vecchie di Qt non aprono il brano
+        self.p.mediaStatusChanged.connect(lambda s: self._ecco(self.p.duration()) if s in (QMediaPlayer.MediaStatus.LoadedMedia, QMediaPlayer.MediaStatus.BufferedMedia) and self.p.duration() > 0 else None)
         self.p.durationChanged.connect(lambda d: self._ecco(d) if d > 0 else None)
         self.p.errorOccurred.connect(lambda *_: self._ecco(0))
         self.tempo = QTimer(self, singleShot=True, interval=4000, timeout=lambda: self._ecco(0))

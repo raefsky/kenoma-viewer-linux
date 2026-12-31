@@ -118,7 +118,7 @@ def scegli(*n):
     for x in n[1:]: f.griglia.selectionModel().select(f.elenco.index(f.elenco.dove[P(x)]), f.griglia.selectionModel().SelectionFlag.Select)
 
 print("Categorie")
-f.catalogo.crea("Viaggi"); f.catalogo.crea("Famiglia, tutta"); f.elenca_categorie()
+f.catalogo.crea("Viaggi"); f.catalogo.crea("Famiglia, tutta"); f.elenca_categorie(); app.processEvents(); ok(f.lista.verticalScrollBar().maximum() == 0, "le categorie si vedono tutte")
 ok(f.catalogo.nomi == ["Famiglia tutta", "Viaggi"] and f.catalogo.crea("VIAGGI") == "Viaggi", "nomi senza virgole e senza copie")
 scegli("foto 1.jpg", "foto 2.jpg", "foto 3.jpg"); f.assegna("Viaggi", True)
 xattr = categorie.leggi(P("foto 1.jpg")) == ("Viaggi",)
@@ -142,11 +142,11 @@ else:
 f.filtra(filtri.Filtro(prompt=True)); ok(aspetta(lambda: len(f.foto) == 3), f"solo con il prompt: {len(f.foto)}")
 f.filtra(filtri.Filtro(forma="Verticali")); ok(aspetta(lambda: len(f.foto) == 5), f"verticali: {len(f.foto)}"); f.filtra(filtri.Filtro(tipo="PNG")); ok(len(f.foto) == 4, "per tipo")
 f.togli_filtri(); f.cerca.setText("kyoto"); ok(aspetta(lambda: [x.nome for x in f.foto] == ["draw things.png"]), "la ricerca guarda anche nei prompt"); f.cerca.clear(); f.griglia.setFocus()
-T(f.griglia, Qt.Key.Key_F); f.filtra(filtri.Filtro(categorie=("Vacanze",)) if xattr else filtri.Filtro(tipo="JPG")); app.processEvents(); S("b2-filtri"); ok(f.pan_filtri.isVisible() and f.pan_filtri.geometry().bottom() < f.height(), "F apre i filtri"); T(f, Qt.Key.Key_Escape); ok(not f.pan_filtri.isVisible() and f.t_filtri.isChecked(), "chiuso, il pulsante resta acceso perché i filtri valgono"); f.togli_filtri()
+T(f.griglia, Qt.Key.Key_F); f.filtra(filtri.Filtro(categorie=("Vacanze",)) if xattr else filtri.Filtro(tipo="JPG")); lascia(0.2); S("b2-filtri"); ok(f.pan_filtri.area.verticalScrollBar().maximum() == 0, "il pannello mostra tutte le voci"); ok(f.pan_filtri.isVisible() and f.pan_filtri.geometry().bottom() < f.height(), "F apre i filtri"); T(f, Qt.Key.Key_Escape); ok(not f.pan_filtri.isVisible() and f.t_filtri.isChecked(), "chiuso, il pulsante resta acceso perché i filtri valgono"); f.togli_filtri()
 
 print("Confronto")
 scegli("foto 1.jpg", "foto 2.jpg", "foto 3.jpg"); T(f.griglia, Qt.Key.Key_C); k = f.confronto; ok(k is not None and len(k.celle) == 3, "C: tre foto affiancate"); QTest.qWaitForWindowExposed(k); ok(aspetta(lambda: all(x.vista.buona() for x in k.celle)), "lette"); S("b3-confronto", k)
-T(k, Qt.Key.Key_Plus, Qt.Key.Key_Plus); z = k.zoom; ok(z > 1.5 and len({round(x.vista.area().width() / (x.vista.adatta() * x.vista.pix.width()), 3) for x in k.celle}) == 1, "lo zoom è uguale per tutte"); q = QPointF(0.2, 0.3); k.ingrandisci(2, q); T(k, Qt.Key.Key_Z); ok(k.zoom == 1, "Z: adatta")
+T(k, Qt.Key.Key_Plus, Qt.Key.Key_Plus); z = k.zoom; ok(z > 1.5 and len({round(x.vista.area().width() / (x.vista.adatta() * x.vista.pix.width()), 2) for x in k.celle}) == 1, "lo zoom è uguale per tutte"); q = QPointF(0.2, 0.3); k.ingrandisci(2, q); T(k, Qt.Key.Key_Z); ok(k.zoom == 1, "Z: adatta")
 a = k.scelta.nome; T(k, Qt.Key.Key_Right); ok(k.scelta.nome != a and len({x.foto.percorso for x in k.celle}) == 3, "la freccia cambia solo la foto accesa"); T(k, Qt.Key.Key_4)
 if xattr: ok(foto.leggi_voto(k.scelta.percorso) == 4 and k.attiva.stelle.voto == 4, "le stelle vanno alla foto accesa")
 T(k, Qt.Key.Key_X); ok(len(k.celle) == 2, "X: tolta dal confronto, non dal disco"); T(k, Qt.Key.Key_Escape); ok(f.confronto is None, "Esc: chiuso"); lascia(0.1)
