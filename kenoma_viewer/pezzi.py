@@ -4,7 +4,7 @@ import os
 
 from PyQt6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QToolButton, QWidget
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
 RISORSE = os.path.join(os.path.dirname(__file__), "risorse")
 
@@ -40,6 +40,22 @@ def _icona(nome, p):
             L((9.4, 8.6), (10.8, 7.6), (10.8, 13.4))
     elif nome == "copia":
         R(8, 8, 12, 12); L((16, 8), (16, 4), (4, 4), (4, 16), (8, 16))
+    elif nome == "pausa":
+        L((9, 5.5), (9, 18.5)); L((15, 5.5), (15, 18.5))
+    elif nome == "riprendi":
+        L((8, 5), (18.5, 12), (8, 19), (8, 5))
+    elif nome == "slideshow":
+        R(3, 5, 18, 14); L((10, 9), (15, 12), (10, 15), (10, 9))
+    elif nome == "musica":
+        L((9, 17), (9, 5.5), (18, 4), (18, 15)); E(6.8, 17, 2.2); E(15.8, 15, 2.2)
+    elif nome == "filtri":
+        L((3.5, 7), (20.5, 7)); L((7, 12), (17, 12)); L((10, 17), (14, 17))
+    elif nome == "confronta":
+        R(3, 5, 8, 14); R(13, 5, 8, 14)
+    elif nome == "doppioni":
+        R(4, 4, 11, 11); R(9, 9, 11, 11)
+    elif nome == "aggiungi":
+        L((12, 5), (12, 19)); L((5, 12), (19, 12))
 
 
 def icona(nome, colore, lato=20):
@@ -56,6 +72,54 @@ def icona(nome, colore, lato=20):
         p.end()
         v.addPixmap(m)
     return v
+
+
+def pallino(colore, lato=16):
+    m = QPixmap(lato * 2, lato * 2)
+    m.setDevicePixelRatio(2)
+    m.fill(Qt.GlobalColor.transparent)
+    p = QPainter(m)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(colore))
+    p.drawEllipse(QRectF(lato / 2 - 5, lato / 2 - 5, 10, 10))
+    p.end()
+    return QIcon(m)
+
+
+class Scelta(QCheckBox):
+    """Un interruttore con la sua scritta."""
+    tema = None
+
+    def __init__(self, s, acceso=False, aiuto=None):
+        super().__init__(s)
+        self.setChecked(acceso)
+        self.setToolTip(aiuto or "")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def sizeHint(self):
+        return QSize(self.fontMetrics().horizontalAdvance(self.text()) + 54, 28)
+
+    minimumSizeHint = sizeHint
+
+    def hitButton(self, q):
+        return self.rect().contains(q)
+
+    def paintEvent(self, e):
+        t = self.tema
+        if t is None:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QColor(t.ink))
+        p.drawText(self.rect().adjusted(0, 0, -44, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self.text())
+        r, si = QRectF(self.width() - 39, self.height() / 2 - 10, 36, 20), self.isChecked()
+        p.setPen(QPen(QColor(t.accT if self.hasFocus() else t.acc if si else t.dim), 1.5))
+        p.setBrush(QColor(t.acc if si else t.alto))
+        p.drawRoundedRect(r, 10, 10)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(t.accInk if si else t.ink))
+        p.drawEllipse(QPointF(r.right() - 10 if si else r.left() + 10, r.center().y()), 6, 6)
 
 
 class Tasto(QToolButton):
@@ -76,7 +140,7 @@ class Tasto(QToolButton):
             self.clicked.connect(lambda *_: fai())
 
     def sizeHint(self):
-        return super().sizeHint() + QSize(16 if self.text() else 0, 0)   # con lo stile il testo verrebbe tagliato
+        return super().sizeHint() + QSize(16 if self.text() and self.toolButtonStyle() != Qt.ToolButtonStyle.ToolButtonIconOnly else 0, 0)   # con lo stile il testo verrebbe tagliato
 
     def minimumSizeHint(self):
         return self.sizeHint()
@@ -165,6 +229,35 @@ class Riquadro(QWidget):
             p.drawPath(s)
 
 
+class Pannello(Riquadro):
+    """Un riquadro che si apre sopra la finestra, a destra; se è più alto della finestra, scorre."""
+
+    def __init__(self, finestra, titolo, chiudi):
+        super().__init__(finestra, pieno=True)
+        self.setFixedWidth(352)
+        self.corpo = QWidget()
+        self.v = QVBoxLayout(self.corpo)
+        self.v.setContentsMargins(0, 0, 12, 0)
+        self.v.setSpacing(10)
+        self.area = QScrollArea(widgetResizable=True)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.area.setWidget(self.corpo)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(18, 16, 8, 18)
+        v.setSpacing(10)
+        x = riga(scritta(titolo, "titolo"), None, Tasto("chiudi", None, "Chiudi (Esc)", chiudi))
+        x.setContentsMargins(0, 0, 10, 0)
+        v.addLayout(x)
+        v.addWidget(self.area, 1)
+        self.hide()
+
+    def alto(self, massimo):
+        self.v.activate()
+        w = 352 - 18 - 8
+        h = self.v.totalHeightForWidth(w) if self.v.hasHeightForWidth() else self.v.sizeHint().height()
+        self.setFixedHeight(min(massimo, h + 84))
+
+
 class Avviso(QLabel):
     def __init__(self, padre):
         super().__init__(padre)
@@ -233,7 +326,13 @@ def stile(t):
     QComboBox::drop-down {{ border: none; width: 18px; }}
     QComboBox QAbstractItemView, QMenu {{ background: {t.pan}; border: 1px solid {t.riga}; selection-background-color: {t.sel}; selection-color: {t.ink}; }}
     QMenu::item {{ padding: 6px 22px; }}
+    QMenu::separator {{ height: 1px; background: {t.riga}; margin: 4px 8px; }}
     QMenu::item:selected {{ background: {t.sel}; }}
+    QProgressBar {{ background: {t.riga}; border: none; border-radius: 3px; }}
+    QProgressBar::chunk {{ background: {t.acc}; border-radius: 3px; }}
+    QListWidget::item {{ padding: 5px 4px; border-radius: {r}px; }}
+    QListWidget::item:hover {{ background: {t.alto}; }}
+    QListWidget::item:selected {{ background: {t.sel}; color: {t.accT}; }}
     QTreeWidget, QListView, QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; outline: none; }}
     QTreeWidget {{ selection-background-color: transparent; }}
     QTreeWidget::item {{ padding: 6px 4px; border-radius: {r}px; }}

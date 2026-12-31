@@ -48,6 +48,20 @@ def elenca(cartella, estensioni):
     return v
 
 
+def scelti(percorsi, estensioni):
+    """Le foto di un elenco di percorsi, e i percorsi che non esistono più. Se manca tutta la cartella, il disco può essere solo scollegato."""
+    v, spariti = [], []
+    for p in percorsi:
+        try:
+            s = os.stat(p)
+            if os.path.isfile(p) and os.path.splitext(p)[1][1:].lower() in estensioni:
+                v.append(Foto(p, os.path.basename(p), s.st_size, s.st_mtime))
+        except OSError:
+            if os.path.isdir(os.path.dirname(p)):
+                spariti.append(p)
+    return v, spariti
+
+
 def sottocartelle(c):
     try:
         with os.scandir(c) as it:

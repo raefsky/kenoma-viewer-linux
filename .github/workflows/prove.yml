@@ -33,8 +33,15 @@ jobs:
         with: { name: pacchetto, path: uscita }
       - name: Installa come farebbe una persona
         run: apt-get update -qq && apt-get install -y ./uscita/*.deb >/tmp/apt.txt 2>&1 || { tail -30 /tmp/apt.txt; apt-cache policy python3-pyqt6 python3-numpy python3-pil; exit 1; }
-      - run: apt-get install -y -qq xvfb xauth libheif-examples >/dev/null 2>&1; apt-get install -y -qq libheif-plugin-x265 >/dev/null 2>&1 || true; useradd -m prova; mkdir -p schermate; chown -R prova schermate; kenoma-viewer --version
+      - run: apt-get install -y -qq xvfb xauth libheif-examples pulseaudio pulseaudio-utils lame libgl1-mesa-dri >/dev/null 2>&1; apt-get install -y -qq libheif-plugin-x265 >/dev/null 2>&1 || true; useradd -m prova; mkdir -p schermate; chown -R prova schermate; kenoma-viewer --version
       - run: su prova -c 'USCITA=schermate timeout 240 xvfb-run -a -s "-screen 0 1366x768x24" python3 prove/prove.py'
+      - name: Prove della 0.2, con la musica verso una scheda audio finta
+        if: always()
+        run: |
+          su prova -c 'export XDG_RUNTIME_DIR=/tmp/run-prova; mkdir -pm700 $XDG_RUNTIME_DIR; pulseaudio -D --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=finta; KENOMA_GL=1 USCITA=schermate timeout 240 xvfb-run -a -s "-screen 0 1366x768x24" python3 prove/prove2.py'
+      - name: Le stesse, senza scheda grafica
+        if: always() && matrix.sistema == 'debian:13'
+        run: su prova -c 'mkdir -p schermate/senza; KENOMA_GL=0 USCITA=schermate/senza timeout 240 xvfb-run -a -s "-screen 0 1366x768x24" python3 prove/prove2.py'
       - run: apt-get remove -y -qq kenoma-viewer >/dev/null 2>&1; test ! -e /usr/share/kenoma-viewer && echo "tolto senza resti"
       - id: nome
         if: always()

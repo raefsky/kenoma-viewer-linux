@@ -72,6 +72,8 @@ class Intero(QWidget):
             if m:
                 s += f"\n{m[0]} × {m[1]}"
             s += "\n" + self.f.peso(self.foto.peso)
+            if self.f.categorie_di(self.foto):
+                s += "\n" + ", ".join(self.f.categorie_di(self.foto))
         self.nome.setText(s)
         self.nome.adjustSize()
         self.nome.move(18, 18)
@@ -242,6 +244,10 @@ class Intero(QWidget):
             self.reale()
         elif k == K.Key_I:
             self.informa()
+        elif k == K.Key_K:
+            self.f.menu_categorie()
+        elif k == K.Key_S:
+            self.f.avvia_slideshow()
         elif k == K.Key_Delete:
             self.f.cestina()
         elif k == K.Key_Q and e.modifiers() & Qt.KeyboardModifier.ControlModifier:

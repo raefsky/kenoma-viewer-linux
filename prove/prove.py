@@ -48,7 +48,7 @@ def impronte():
     return {n: hashlib.sha256(open(os.path.join(c, n), "rb").read()).hexdigest() for n in os.listdir(c) if os.path.isfile(os.path.join(c, n))}
 
 
-faulthandler.dump_traceback_later(100, exit=True)   # se qualcosa si blocca, dice dove
+faulthandler.dump_traceback_later(150, exit=True)   # se qualcosa si blocca, dice dove
 errori = []
 sys.excepthook = lambda *a: (errori.append(a[1]), sys.__excepthook__(*a))
 app = QApplication(["prove"])

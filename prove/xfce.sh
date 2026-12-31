@@ -12,6 +12,7 @@ dbus-run-session -- bash -c '
  xdotool key i; sleep 2; scrot -o "$2/xfce-2-informazioni.png"
  xdotool key ctrl+k; sleep 1; scrot -o "$2/xfce-3-colori.png"; xdotool key Escape; sleep 0.5
  xdotool key Return; sleep 2; scrot -o "$2/xfce-4-intero.png"; xdotool key Right; sleep 1.5; scrot -o "$2/xfce-5-successiva.png"; xdotool key Escape; sleep 1.5; scrot -o "$2/xfce-6-tornato.png"
+ xdotool key f; sleep 1; scrot -o "$2/xfce-8-filtri.png"; xdotool key Escape; sleep 0.5; xdotool key c; sleep 2.5; scrot -o "$2/xfce-9-confronto.png"; xdotool key Escape; sleep 1; xdotool key s; sleep 2; scrot -o "$2/xfce-10-titolo.png"; sleep 4; scrot -o "$2/xfce-11-slideshow.png"; xdotool key Escape; sleep 1.5
  xdotool key Delete; sleep 1; scrot -o "$2/xfce-7-cestino.png"; xdotool key Escape; sleep 0.5
  kill -0 $P && echo "ancora in funzione"; xdotool key ctrl+q; sleep 2; kill -0 $P 2>/dev/null && { echo "NO: non si chiude"; exit 1; }; echo "chiuso bene"; kill $S
 ' _ "$F" "$U"; R=$?; kill $X; echo "--- messaggi"; cat "$U/errori.txt"; grep -q Traceback "$U/errori.txt" && R=1; exit $R

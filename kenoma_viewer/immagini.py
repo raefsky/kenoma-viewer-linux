@@ -4,7 +4,7 @@ from collections import OrderedDict
 from functools import lru_cache
 
 from PyQt6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QColorSpace, QImage, QImageReader, QPixmap
+from PyQt6.QtGui import QColorSpace, QImage, QImageIOHandler, QImageReader, QPixmap
 
 QImageReader.setAllocationLimit(2048)
 ESCLUSI = {"svg", "svgz", "pdf"}   # non sono fotografie
@@ -63,6 +63,18 @@ def leggi(percorso, lato=0):
         i.convertToColorSpace(QColorSpace(QColorSpace.NamedColorSpace.SRgb))
     # Un solo formato, veloce da disegnare.
     return i.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied if i.hasAlphaChannel() else QImage.Format.Format_RGB32), m
+
+
+def misura(percorso):
+    """Solo la misura, senza leggere tutta la foto."""
+    r = QImageReader(percorso)
+    r.setDecideFormatFromContent(True)
+    m = r.size()
+    if not m.isValid():
+        m = leggi(percorso, 64)[1]
+    elif r.transformation() & QImageIOHandler.Transformation.TransformationRotate90:
+        m = m.transposed()
+    return (m.width(), m.height()) if m.isValid() and m.height() > 0 else None
 
 
 class _Ponte(QObject):

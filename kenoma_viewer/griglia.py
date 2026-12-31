@@ -31,7 +31,7 @@ class Elenco(QAbstractListModel):
             return x.nome
         if ruolo == Qt.ItemDataRole.AccessibleTextRole:
             n = self.f.voti.get(x.percorso, 0)
-            return x.nome + (f", {n} stelle" if n else "")
+            return ", ".join([x.nome] + ([f"{n} stelle"] if n else []) + list(self.f.categorie_di(x)))
         return None
 
     def cambiata(self, percorso):
@@ -67,12 +67,12 @@ class Disegno(QStyledItemDelegate):
         dentro = fuori.adjusted(8, 8, -8, -8 - giu)
         k = f.devicePixelRatioF()
         m = f.lettore.miniatura(x, 512 if max(dentro.width(), dentro.height()) * k <= 512 else 1024)
-        basso, sinistra = dentro.bottom(), fuori.left() + 11
+        basso, sinistra, destra = dentro.bottom(), fuori.left() + 11, fuori.right() - 11
         if m is not None:
             q = QSize(m.width(), m.height()).scaled(dentro.size().toSize(), Qt.AspectRatioMode.KeepAspectRatio)
             q = QSize(min(q.width(), m.width()), min(q.height(), m.height()))   # le foto piccole non si gonfiano
             a = QRectF(dentro.center().x() - q.width() / 2, dentro.center().y() - q.height() / 2, q.width(), q.height())
-            basso, sinistra = a.bottom(), a.left() + 4
+            basso, sinistra, destra = a.bottom(), a.left() + 4, a.right() - 4
             s = QPainterPath()
             s.addRoundedRect(a, r * 0.7, r * 0.7)
             p.setClipPath(s)
@@ -88,6 +88,17 @@ class Disegno(QStyledItemDelegate):
             p.fillPath(s, QColor(t.pan))
             for j in range(n):
                 p.fillPath(stella(sinistra + 13 + j * 14, basso - 12.5, 6), QColor(t.accT))
+        c = f.categorie_di(x)[:4]
+        if c:
+            w = 8 + len(c) * 13
+            alza = 22 if n and destra - w < sinistra + 14 + n * 14 else 0   # su una foto stretta stanno sopra le stelle
+            s = QPainterPath()
+            s.addRoundedRect(QRectF(destra - w, basso - 22 - alza, w, 18), 9, 9)
+            p.fillPath(s, QColor(t.pan))
+            for j, q in enumerate(c):
+                s = QPainterPath()
+                s.addEllipse(QRectF(destra - w + 6 + j * 13, basso - 18 - alza, 10, 10))
+                p.fillPath(s, QColor(f.catalogo.colori.get(q, t.dim)))
         if f.nomi:
             p.setPen(QColor(t.ink if scelta else t.dim))
             g = QRect(int(fuori.left()) + 8, int(fuori.bottom()) - 28, int(fuori.width()) - 16, 22)
