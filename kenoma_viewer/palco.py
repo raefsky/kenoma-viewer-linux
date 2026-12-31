@@ -412,14 +412,8 @@ class Durate(QObject):
 
     def __init__(self, brani, poi, padre=None):
         super().__init__(padre)
-        self.v, self.poi, self.tot = list(brani), poi, 0.0
-        self.p, self.muta = QMediaPlayer(self), QAudioOutput(self)
-        self.muta.setVolume(0)
-        self.p.setAudioOutput(self.muta)   # senza un'uscita, le versioni vecchie di Qt non aprono il brano
-        self.p.mediaStatusChanged.connect(lambda s: self._ecco(self.p.duration()) if s in (QMediaPlayer.MediaStatus.LoadedMedia, QMediaPlayer.MediaStatus.BufferedMedia) and self.p.duration() > 0 else None)
-        self.p.durationChanged.connect(lambda d: self._ecco(d) if d > 0 else None)
-        self.p.errorOccurred.connect(lambda *_: self._ecco(0))
-        self.tempo = QTimer(self, singleShot=True, interval=4000, timeout=lambda: self._ecco(0))
+        self.v, self.poi, self.tot, self.p = list(brani), poi, 0.0, None
+        self.tempo = QTimer(self, singleShot=True, interval=4000, timeout=lambda: self._ecco(self.ora, 0))
         self.ora = None
         QTimer.singleShot(0, self._prossimo)
 
@@ -436,15 +430,29 @@ class Durate(QObject):
             if k not in self.note:
                 self.ora = k
                 self.tempo.start()
-                return self.p.setSource(QUrl.fromLocalFile(k[0]))
+                return self._apri(k)
             self.tot += self.note[k]
         self.poi(self.tot)
         self.deleteLater()
 
-    def _ecco(self, ms):
-        if self.ora is None:
+    def _apri(self, k):
+        # Un lettore nuovo per ogni brano: con le versioni vecchie di Qt il secondo brano nello stesso lettore non dice la durata.
+        p, S = QMediaPlayer(self), QMediaPlayer.MediaStatus
+        u = QAudioOutput(p)
+        u.setVolume(0)
+        p.setAudioOutput(u)   # serve un'uscita, altrimenti il brano non si apre
+        p.durationChanged.connect(lambda d: self._ecco(k, d) if d > 0 else None)
+        p.mediaStatusChanged.connect(lambda s: self._ecco(k, p.duration()) if s in (S.LoadedMedia, S.BufferedMedia) and p.duration() > 0 else self._ecco(k, 0) if s == S.InvalidMedia else None)
+        p.errorOccurred.connect(lambda *_: self._ecco(k, 0))
+        self.p = p
+        p.setSource(QUrl.fromLocalFile(k[0]))
+
+    def _ecco(self, k, ms):
+        if self.ora is None or k != self.ora:
             return
-        self.note[self.ora] = ms / 1000
+        self.p.deleteLater()
+        if ms:
+            self.note[k] = ms / 1000
         self.tot += ms / 1000
         self.ora = None
         self.tempo.stop()

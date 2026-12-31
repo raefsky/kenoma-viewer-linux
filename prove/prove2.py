@@ -142,7 +142,7 @@ else:
 f.filtra(filtri.Filtro(prompt=True)); ok(aspetta(lambda: len(f.foto) == 3), f"solo con il prompt: {len(f.foto)}")
 f.filtra(filtri.Filtro(forma="Verticali")); ok(aspetta(lambda: len(f.foto) == 5), f"verticali: {len(f.foto)}"); f.filtra(filtri.Filtro(tipo="PNG")); ok(len(f.foto) == 4, "per tipo")
 f.togli_filtri(); f.cerca.setText("kyoto"); ok(aspetta(lambda: [x.nome for x in f.foto] == ["draw things.png"]), "la ricerca guarda anche nei prompt"); f.cerca.clear(); f.griglia.setFocus()
-T(f.griglia, Qt.Key.Key_F); f.filtra(filtri.Filtro(categorie=("Vacanze",)) if xattr else filtri.Filtro(tipo="JPG")); lascia(0.2); S("b2-filtri"); ok(f.pan_filtri.area.verticalScrollBar().maximum() == 0, "il pannello mostra tutte le voci"); ok(f.pan_filtri.isVisible() and f.pan_filtri.geometry().bottom() < f.height(), "F apre i filtri"); T(f, Qt.Key.Key_Escape); ok(not f.pan_filtri.isVisible() and f.t_filtri.isChecked(), "chiuso, il pulsante resta acceso perché i filtri valgono"); f.togli_filtri()
+T(f.griglia, Qt.Key.Key_F); f.filtra(filtri.Filtro(categorie=("Vacanze",)) if xattr else filtri.Filtro(tipo="JPG")); lascia(0.2); S("b2-filtri"); ok(not f.lettore.rotte - {k for k in f.lettore.rotte if "rotta" in k[0]} and f.pan_filtri.area.verticalScrollBar().maximum() == 0, "il pannello mostra tutte le voci, e la foto tornata si legge"); ok(f.pan_filtri.isVisible() and f.pan_filtri.geometry().bottom() < f.height(), "F apre i filtri"); T(f, Qt.Key.Key_Escape); ok(not f.pan_filtri.isVisible() and f.t_filtri.isChecked(), "chiuso, il pulsante resta acceso perché i filtri valgono"); f.togli_filtri()
 
 print("Confronto")
 scegli("foto 1.jpg", "foto 2.jpg", "foto 3.jpg"); T(f.griglia, Qt.Key.Key_C); k = f.confronto; ok(k is not None and len(k.celle) == 3, "C: tre foto affiancate"); QTest.qWaitForWindowExposed(k); ok(aspetta(lambda: all(x.vista.buona() for x in k.celle)), "lette"); S("b3-confronto", k)
@@ -169,7 +169,10 @@ brani = [os.path.join(base, "uno.wav"), os.path.join(base, "due.wav")]; suona(br
 if palco.QMediaPlayer is None: ok(False, "manca QtMultimedia")
 else:
     if shutil.which("lame"): subprocess.run(["lame", "--quiet", brani[1], brani[1][:-3] + "mp3"]); brani[1] = brani[1][:-3] + "mp3"
-    esito = []; q = palco.Durate(brani + [P("rotta.jpg")], esito.append, f); aspetta(lambda: esito, 15); ok(esito and 6.5 < esito[0] < 7.6, f"durata dei brani misurata: {esito} ({os.path.basename(brani[1])})")
+    esito = []; q = palco.Durate(brani + [P("rotta.jpg")], esito.append, f); aspetta(lambda: esito, 15); ok(esito and 6.5 < esito[0] < 7.6 and len(q.note) == 2, f"durata dei brani misurata: {esito} ({os.path.basename(brani[1])})")
+
+if palco.QMediaPlayer:
+    mus = palco.Musica([P("rotta.jpg")] + brani, 0.5, f); mus.avvia(); ok(aspetta(lambda: mus.i == 2 and mus.p.position() > 300, 14), f"il brano rotto si salta, e dopo il primo parte il secondo: {mus.i}, {mus.p.position()} ms"); p0 = mus.p.position(); mus.pausa(); lascia(0.4); ok(abs(mus.p.position() - p0) < 300, "pausa"); mus.avvia(); ok(aspetta(lambda: mus.p.position() > p0 + 300, 4), "riprende"); mus.chiudi(0.3); lascia(0.6)
 
 print("Slideshow")
 print("       scheda grafica:", palco.scheda_grafica())

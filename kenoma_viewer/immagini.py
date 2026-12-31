@@ -136,6 +136,7 @@ class Lettore(QObject):
         self.giro += 1
         self.coda.clear()
         self.attese.clear()
+        self.rotte.clear()
 
     def miniatura(self, f, lato):
         k = (f.percorso, f.data, f.peso, lato)
@@ -163,6 +164,8 @@ class Lettore(QObject):
                 return
             i, m = r
             if i.isNull():
+                if not os.path.exists(f.percorso):
+                    return   # spostata, non rotta: se torna si rilegge
                 self.rotte.add(k[:3])
             else:
                 self.misure[k[:3]] = (m.width(), m.height())
