@@ -104,6 +104,8 @@ class Intero(QWidget):
 
         def poi(r, e):
             self.attese.discard(k)
+            if not self.isVisible():
+                return
             self.pronte[k] = r[0] if r else QImage()
             if r and not r[0].isNull():
                 self.f.lettore.misure[k] = (r[1].width(), r[1].height())
@@ -244,6 +246,8 @@ class Intero(QWidget):
             self.reale()
         elif k == K.Key_I:
             self.informa()
+        elif k == K.Key_N:
+            self.f.copri()
         elif k == K.Key_K:
             self.f.menu_categorie()
         elif k == K.Key_S:

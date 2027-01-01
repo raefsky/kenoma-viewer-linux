@@ -6,7 +6,7 @@ from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import QProgressBar, QScrollArea, QStackedWidget, QVBoxLayout, QWidget
 
 from . import doppioni, immagini
-from .pezzi import Avviso, Riquadro, Scelta, Tasto, riga, scritta
+from .pezzi import Avviso, Riquadro, Scelta, Tasto, riga, scritta, sfocata
 
 LARGA, ALTA, FOTO_ALTA = 206, 246, 150
 
@@ -35,6 +35,12 @@ class Carta(QWidget):
             self.d.di("Una foto del gruppo deve restare.")
         self.d.segni()
 
+    def enterEvent(self, e):
+        self.update()
+
+    def leaveEvent(self, e):
+        self.update()
+
     def mousePressEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton:
             self.premi()
@@ -53,6 +59,7 @@ class Carta(QWidget):
             p.drawPath(s)
         m = self.d.f.lettore.miniatura(x, 512)
         if m:
+            m = sfocata(m) if self.d.f.privacy["sfocate"] and not self.underMouse() else m
             q = m.size().scaled(LARGA - 18, FOTO_ALTA, Qt.AspectRatioMode.KeepAspectRatio)
             a = QRectF((LARGA - q.width()) / 2, 9 + (FOTO_ALTA - q.height()) / 2, q.width(), q.height())
             p.setOpacity(0.4 if via else 1)
@@ -200,7 +207,7 @@ class Doppioni(QWidget):
                 if e:
                     r.problema = "Non riesco a leggere questa cartella."
                 self.raggruppa()
-        immagini.fuori(lambda: r.leggi(foto, radice, est), poi)
+        immagini.fuori(lambda: r.leggi(foto, radice, est, self.f.blocco.chiusa), poi)
 
     def passo(self):
         self.pila.setCurrentIndex(0)
@@ -284,7 +291,9 @@ class Doppioni(QWidget):
         self.mostra()
 
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key.Key_Escape:
+        if e.key() == Qt.Key.Key_N:
+            self.f.copri()
+        elif e.key() == Qt.Key.Key_Escape:
             self.close()
         else:
             super().keyPressEvent(e)

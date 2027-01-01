@@ -277,6 +277,8 @@ class Confronto(QWidget):
             self.reale()
         elif k == K.Key_X:
             self.togli(self.attiva)
+        elif k == K.Key_N:
+            self.f.copri()
         elif k == K.Key_K:
             self.f.menu_categorie()
         elif k == K.Key_Delete:

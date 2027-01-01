@@ -6,6 +6,8 @@ import re
 import tempfile
 from dataclasses import dataclass
 
+from . import sorgente
+
 
 @dataclass(frozen=True)
 class Foto:
@@ -76,6 +78,8 @@ ATTRIBUTO = "user.baloo.rating"
 
 
 def leggi_voto(p):
+    if sorgente.in_cassa(p):
+        return min(5, (sorgente.accanto(p, "stelle") or b"\0")[0])
     try:
         return min(5, max(0, (int(os.getxattr(p, ATTRIBUTO)) + 1) // 2))
     except (OSError, ValueError, AttributeError):
@@ -84,6 +88,8 @@ def leggi_voto(p):
 
 def scrivi_voto(p, n):
     """Nullo se è andata bene, altrimenti il motivo."""
+    if sorgente.in_cassa(p):
+        return None if sorgente.accanto(p, "stelle", bytes([n])) else "Non posso scrivere le stelle su questa foto."
     try:
         if n:
             os.setxattr(p, ATTRIBUTO, str(n * 2).encode())

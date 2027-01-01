@@ -4,13 +4,37 @@ import errno
 import json
 import os
 import tempfile
+import uuid
+
+from . import sorgente
 
 ATTRIBUTO = "user.xdg.tags"
 SCHEMA = "kenoma-categoria://"
 COLORI = (("Rosso", "#e5534b"), ("Arancio", "#f0883e"), ("Giallo", "#e3b341"), ("Verde", "#57ab5a"), ("Turchese", "#39b8c5"), ("Blu", "#539bf5"), ("Viola", "#b083f0"), ("Rosa", "#ee7f9f"))
 
 
+di_cassa = {}   # le categorie usate nella cassaforte, scritte come fa il Mac: cifrate accanto a ogni foto. Fuori non ne resta neppure il nome.
+
+
+def _dalla_cassa(p):
+    try:
+        v = [x for x in json.loads(sorgente.accanto(p, "categorie") or b"[]") if isinstance(x, dict) and isinstance(x.get("nome"), str) and x["nome"]]
+    except (ValueError, TypeError):
+        return ()
+    for x in v:
+        di_cassa.setdefault(x["nome"], {"id": str(x.get("id") or uuid.uuid4()), "nome": x["nome"], "colore": str(x.get("colore") or COLORI[0][1])})
+    return tuple(dict.fromkeys(x["nome"] for x in v))
+
+
+def in_cassa(nome, colore=None):
+    """La scheda di una categoria usata nella cassaforte; se è nuova, nasce qui."""
+    usati = [x["colore"] for x in di_cassa.values()]
+    return di_cassa.setdefault(nome, {"id": str(uuid.uuid4()).upper(), "nome": nome, "colore": colore or min((c for _, c in COLORI), key=usati.count)})
+
+
 def leggi(p):
+    if sorgente.in_cassa(p):
+        return _dalla_cassa(p)
     try:
         s = os.getxattr(p, ATTRIBUTO).decode("utf-8", "replace")
     except (OSError, AttributeError):
@@ -20,6 +44,8 @@ def leggi(p):
 
 def scrivi(p, nomi):
     """Nullo se è andata bene, altrimenti il motivo."""
+    if sorgente.in_cassa(p):
+        return None if sorgente.accanto(p, "categorie", json.dumps([in_cassa(n) for n in nomi]).encode()) else "Non posso scrivere le categorie su questa foto."
     try:
         if nomi:
             os.setxattr(p, ATTRIBUTO, ",".join(nomi).encode())
@@ -110,9 +136,16 @@ class Catalogo:
         if [self.foto.pop(p) for p in percorsi if p in self.foto]:
             self.salva()
 
-    def conti(self):
-        n = dict.fromkeys(self.colori, 0)
-        for v in self.foto.values():
+    def conti(self, chiusa=None):
+        """Quante foto ha ogni categoria; quelle delle cartelle private chiuse non si contano."""
+        n, viste = dict.fromkeys(self.colori, 0), {}
+        for p, v in self.foto.items():
+            if chiusa:
+                c = os.path.dirname(p)
+                if viste.setdefault(c, None) is None:
+                    viste[c] = chiusa(c)
+                if viste[c]:
+                    continue
             for x in v:
                 n[x] = n.get(x, 0) + 1
         return n

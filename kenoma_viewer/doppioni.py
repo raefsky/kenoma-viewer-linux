@@ -83,10 +83,10 @@ def una(p):
         return None
 
 
-def sfoglia(radice, est, ferma):
+def sfoglia(radice, est, ferma, salta=lambda c: False):
     v = []
     for c, d, n in os.walk(radice):
-        d[:] = sorted(x for x in d if not x.startswith("."))
+        d[:] = sorted(x for x in d if not x.startswith(".") and not salta(os.path.join(c, x)))
         for x in n:
             if not x.startswith(".") and os.path.splitext(x)[1][1:].lower() in est and (f := una(os.path.join(c, x))):
                 v.append(f)
@@ -149,9 +149,9 @@ class Ricerca:
         self.fatti = self.totale = self.saltate = 0
         self.voci, self.gruppi, self.segnate, self.problema, self.chiusa = [], [], set(), "", False
 
-    def leggi(self, foto, radice, est):
+    def leggi(self, foto, radice, est, salta=lambda c: False):
         """Da chiamare fuori dal filo principale; `fatti` e `totale` dicono a che punto è."""
-        v = sfoglia(radice, est, lambda: self.chiusa) if radice else [f for x in foto if (f := una(x.percorso))]
+        v = sfoglia(radice, est, lambda: self.chiusa, salta) if radice else [f for x in foto if (f := una(x.percorso))]
         if len(v) > MASSIMO:
             self.problema = "Sono troppe foto in una volta. Scegli una cartella più piccola."
             return

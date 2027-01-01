@@ -3,7 +3,7 @@ from PyQt6.QtCore import QAbstractListModel, QModelIndex, QRect, QRectF, QSize, 
 from PyQt6.QtGui import QColor, QPainter, QPainterPath
 from PyQt6.QtWidgets import QAbstractItemView, QListView, QStyle, QStyledItemDelegate
 
-from .pezzi import stella
+from .pezzi import sfocata, stella
 
 FOTO = Qt.ItemDataRole.UserRole
 
@@ -76,6 +76,8 @@ class Disegno(QStyledItemDelegate):
             s = QPainterPath()
             s.addRoundedRect(a, r * 0.7, r * 0.7)
             p.setClipPath(s)
+            if f.privacy["sfocate"] and not o.state & QStyle.StateFlag.State_MouseOver:
+                m = sfocata(m)
             p.drawPixmap(a, m, QRectF(m.rect()))
             p.setClipping(False)
         else:
@@ -98,7 +100,7 @@ class Disegno(QStyledItemDelegate):
             for j, q in enumerate(c):
                 s = QPainterPath()
                 s.addEllipse(QRectF(destra - w + 6 + j * 13, basso - 18 - alza, 10, 10))
-                p.fillPath(s, QColor(f.catalogo.colori.get(q, t.dim)))
+                p.fillPath(s, QColor(f.colore_di(q)))
         if f.nomi:
             p.setPen(QColor(t.ink if scelta else t.dim))
             g = QRect(int(fuori.left()) + 8, int(fuori.bottom()) - 28, int(fuori.width()) - 16, 22)

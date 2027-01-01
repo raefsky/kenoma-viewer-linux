@@ -576,6 +576,8 @@ class Proiettore(QWidget):
             self.f.close()
         elif k in (K.Key_Escape, K.Key_Return, K.Key_Enter, K.Key_F11):
             self.close()
+        elif k == K.Key_N:
+            self.f.copri()
         elif k in (K.Key_Space, K.Key_P):
             self.pausa()
         elif k in (K.Key_Right, K.Key_PageDown):

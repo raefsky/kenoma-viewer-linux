@@ -7,6 +7,8 @@ import zlib
 from xml.etree import ElementTree
 from dataclasses import dataclass, field
 
+from . import sorgente
+
 LIMITE = 8_000_000
 
 
@@ -172,7 +174,7 @@ def da_xmp(x):
 
 def testi_png(percorso):
     r = {}
-    with open(percorso, "rb") as f:
+    with sorgente.apri(percorso) as f:
         if f.read(8) != b"\x89PNG\r\n\x1a\n":
             return r
         for _ in range(20000):
@@ -225,7 +227,7 @@ def leggi(percorso):
         return s
     try:
         from PIL import Image
-        with Image.open(percorso) as i:
+        with sorgente.apri(percorso) as f, Image.open(f) as i:
             e = i.getexif()
             x = e.get_ifd(0x8769)
             xmp = xmp or i.info.get("xmp") or i.info.get("XML:com.adobe.xmp")

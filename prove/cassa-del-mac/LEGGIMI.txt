@@ -1,0 +1,3 @@
+Questa è una cassaforte di Kenoma Viewer. Le foto qui dentro sono cifrate.
+Non cancellare né rinominare i file: si apre solo con Kenoma Viewer, con la password o la chiave di recupero.
+Per un backup copia tutta la cartella.

@@ -4,16 +4,17 @@ from dataclasses import replace
 
 from PyQt6.QtCore import QFile, QFileSystemWatcher, QItemSelectionModel, QPoint, QRect, QRectF, QSize, QStandardPaths, Qt, QTimer, QUrl
 from PyQt6.QtGui import QColor, QDesktopServices, QGuiApplication, QIcon, QImage, QKeySequence, QPainter, QPixmap, QShortcut
-from PyQt6.QtWidgets import (QAbstractItemView, QColorDialog, QComboBox, QFileDialog, QGridLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QScrollArea,
+from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QColorDialog, QComboBox, QFileDialog, QGridLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QScrollArea,
                              QSlider, QSplitter, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from . import categorie, filtri, foto as file, immagini, palco, regia, scheda
+from . import blocco, categorie, filtri, foto as file, immagini, palco, regia, scheda, sorgente
+from .cassa import Cassa, Guardiano
 from .confronto import Confronto
 from .copie import Doppioni
 from .filtri import Filtro
 from .griglia import Disegno, Elenco, Griglia
 from .intero import Intero
-from .pezzi import RISORSE, Avviso, Pannello, Riquadro, Scelta, Stelle, Tasto, Titolo, icona, pallino, riga, scritta, stile
+from .pezzi import RISORSE, Avviso, Domanda, Pannello, Riquadro, Scelta, Stelle, Tasto, Titolo, icona, pallino, riga, scritta, sfocata, stile
 from .tema import KENOMA, PRONTE, Colori, Tema, vetro
 
 
@@ -49,6 +50,12 @@ class Anteprima(QWidget):
     def mouseDoubleClickEvent(self, e):
         self.f.apri_intero()
 
+    def enterEvent(self, e):
+        self.update()
+
+    def leaveEvent(self, e):
+        self.update()
+
     def paintEvent(self, e):
         x = self.f.scelta
         m = self.f.lettore.miniatura(x, 512) if x else None
@@ -56,7 +63,42 @@ class Anteprima(QWidget):
             p = QPainter(self)
             p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             q = m.size().scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
+            if self.f.privacy["sfocate"] and not self.underMouse():
+                m = sfocata(m)
             p.drawPixmap(QRectF((self.width() - q.width()) / 2, (self.height() - q.height()) / 2, q.width(), q.height()), m, QRectF(m.rect()))
+
+
+class Tenda(QWidget):
+    """Copre tutta la finestra. Sotto, il contenuto è nascosto davvero: non lo leggono nemmeno gli altri programmi."""
+
+    def __init__(self, f):
+        super().__init__(f)
+        self.f = f
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.logo, self.tasto = QLabel(), Tasto("aperto", "Torna alle immagini", None, f.scopri, pieno=True)
+        self.logo.setPixmap(QPixmap(os.path.join(RISORSE, "logo.png")).scaledToHeight(190, Qt.TransformationMode.SmoothTransformation))
+        self.logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        t = scritta("Kenoma Viewer è coperto", "titolo")
+        t.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        q = Riquadro(f, self, pieno=True)
+        v = QVBoxLayout(q)
+        v.setContentsMargins(44, 26, 44, 26)
+        v.setSpacing(16)
+        v.addWidget(self.logo)
+        v.addWidget(t)
+        v.addLayout(riga(None, self.tasto, None))
+        v = QVBoxLayout(self)
+        v.addStretch(3)
+        v.addLayout(riga(None, q, None))
+        v.addStretch(1)
+        self.hide()
+
+    def paintEvent(self, e):
+        self.f.sfondo(QPainter(self))
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.f.scopri()
 
 
 class Centro(Riquadro):
@@ -86,8 +128,16 @@ class Finestra(QWidget):
         self.spettacolo, self.salvati = regia.Spettacolo.da(self.imp.leggi("spettacolo", {})), [x for x in self.imp.leggi("spettacoli", []) if isinstance(x, dict) and isinstance(x.get("nome"), str) and isinstance(x.get("cartella"), str)]
         self.colori = Colori.da(self.imp.leggi("colori", None)) if self.imp.leggi("colori", None) else KENOMA[0]
         self.tema, self.paesaggio, self.vetro_piccolo = Tema(self.colori), None, None
+        self.blocco, self.coperto, self.sistema, self.in_attesa, self.nascosti = blocco.Blocco(), False, 0, None, []
+        d = self.imp.leggi("privacy", {})
+        self.privacy = {k: d.get(k) is True for k in ("riservata", "sfocate", "cambio", "chiedi")}
+        self.cassa = Cassa(self)
         self.costruisci()
         self.vesti()
+        self.guardiano = Guardiano(self)
+        self.guardiano.lascia.connect(self.lascia)
+        self.uscita = QTimer(self, singleShot=True, interval=250, timeout=self.programma_lasciato)
+        QGuiApplication.instance().applicationStateChanged.connect(lambda *_: self.uscita.start())
         self.guardia = QFileSystemWatcher(self)
         self.calma = QTimer(self, singleShot=True, interval=600, timeout=self.ricarica)
         self.guardia.directoryChanged.connect(lambda *_: self.calma.start())
@@ -102,12 +152,16 @@ class Finestra(QWidget):
         self.t_colori = Tasto("colori", "Colori", "Temi e colori (Ctrl+K)", self.pannello_colori)
         self.t_filtri = Tasto("filtri", "Filtri", "Mostra solo alcune foto (F)", self.pannello_filtri)
         self.t_show = Tasto("slideshow", "Slideshow", "Scegli e avvia lo slideshow", self.pannello_show)
+        self.t_privacy = Tasto("scudo", None, "Privacy", self.pannello_privacy)
+        self.t_copri = Tasto("nascondi", "Nascondi", "Copri tutto e chiudi la cassaforte (N)", self.copri)
+        self.t_cassa = Tasto("lucchetto", "Cassaforte", "Le foto cifrate (Ctrl+J)", self.vai_cassaforte)
+        self.t_cassa.setCheckable(True)
         self.t_intero = Tasto("intero", "Schermo intero", "Schermo intero (Invio)", self.apri_intero)
-        for t in (self.t_colonna, self.t_info, self.t_colori, self.t_filtri, self.t_show):
+        for t in (self.t_colonna, self.t_info, self.t_colori, self.t_filtri, self.t_show, self.t_privacy):
             t.setCheckable(True)
         barra = Riquadro(self)
         x = riga(self.t_colonna, Tasto("cartella", "Apri cartella", "Apri una cartella (Ctrl+O)", self.scegli_cartella), self.t_intero, self.t_show,
-                 Tasto("confronta", None, "Confronta da 2 a 4 foto (C)", self.confronta), Tasto("doppioni", None, "Trova i doppioni", self.apri_doppioni), Tasto("cestino", None, "Sposta nel Cestino (Canc)", self.cestina), self.t_info, None, self.t_filtri, self.t_colori, stacco=3)
+                 Tasto("confronta", None, "Confronta da 2 a 4 foto (C)", self.confronta), Tasto("doppioni", None, "Trova i doppioni", self.apri_doppioni), Tasto("cestino", None, "Sposta nel Cestino (Canc)", self.cestina), self.t_info, None, self.t_copri, self.t_privacy, self.t_filtri, self.t_colori, stacco=3)
         x.setContentsMargins(8, 7, 8, 7)
         barra.setLayout(x)
 
@@ -126,6 +180,7 @@ class Finestra(QWidget):
         v.setContentsMargins(10, 12, 10, 10)
         v.addWidget(scritta("Cartelle", "capo"))
         v.addWidget(self.albero, 1)
+        v.addLayout(riga(self.t_cassa, None))
         v.addLayout(riga(scritta("Categorie", "capo"), None, Tasto("aggiungi", None, "Nuova categoria", self.nuova_categoria)))
         self.lista = QListWidget()
         self.lista.setAccessibleName("Categorie")
@@ -184,16 +239,21 @@ class Finestra(QWidget):
         self.detto.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.t_apri = Tasto("cartella", "Apri cartella", None, self.scegli_cartella, pieno=True)
         self.t_senza = Tasto(None, "Togli i filtri", None, self.togli_filtri, pieno=True)
+        self.t_sblocca = Tasto("aperto", "Sblocca", "Apri questa cartella privata", self.sblocca, pieno=True)
         vuoto = QWidget()
         v = QVBoxLayout(vuoto)
         v.addStretch(1)
         v.addWidget(self.logo)
         v.addWidget(self.detto)
-        v.addLayout(riga(None, self.t_apri, self.t_senza, None))
+        v.addLayout(riga(None, self.t_apri, self.t_senza, self.t_sblocca, None))
         v.addStretch(1)
         self.pila = QStackedWidget()
         self.pila.addWidget(vuoto)
         self.pila.addWidget(self.griglia)
+        self.pila.addWidget(self.cassa)
+        self.b_cassa = QWidget()
+        self.b_cassa.setLayout(riga(Tasto("aggiungi", "Aggiungi foto…", "Metti altre foto al sicuro", self.cassa.scegli_foto), Tasto(None, "Porta fuori…", "Rimette una copia normale in una cartella", self.cassa.porta_fuori),
+                                    Tasto(None, "Impostazioni", "Password, chiave, foto tolte, copia di riserva", lambda: self.cassa.vai("opzioni")), None, Tasto("lucchetto", "Chiudi", "Chiudi la cassaforte", self.chiudi_cassaforte, pieno=True)))
         centro = self.mezzo = Centro(self)
         centro.cambia = self.stringi
         v = QVBoxLayout(centro)
@@ -202,6 +262,7 @@ class Finestra(QWidget):
         testa.setStretch(0, 1)
         testa.setContentsMargins(6, 0, 6, 0)
         v.addLayout(testa)
+        v.addWidget(self.b_cassa)
         v.addWidget(self.pila, 1)
 
         self.info = Riquadro(self)
@@ -241,15 +302,19 @@ class Finestra(QWidget):
         self.pan = self.costruisci_colori()
         self.pan_filtri = self.costruisci_filtri()
         self.pan_show = self.costruisci_show()
-        self.pannelli = ((self.pan, self.t_colori), (self.pan_filtri, self.t_filtri), (self.pan_show, self.t_show))
+        self.pan_privacy = self.costruisci_privacy()
+        self.tenda = Tenda(self)
+        self.pannelli = ((self.pan_privacy, self.t_privacy), (self.pan, self.t_colori), (self.pan_filtri, self.t_filtri), (self.pan_show, self.t_show))
         self.t_colonna.setChecked(True)
         self.info.setVisible(self.imp.leggi("info", False))
         self.t_info.setChecked(self.imp.leggi("info", False))
         self.radici()
         self.elenca_categorie()
         self.vuoto("Scegli una cartella a sinistra, oppure trascinala qui.", True)
-        for s, f in (("Ctrl+O", self.scegli_cartella), ("Ctrl+F", self.cerca.setFocus), ("Ctrl+K", self.pannello_colori), ("Ctrl+Q", self.close), ("F5", self.ricarica), ("F9", self.colonna), ("F11", self.apri_intero), ("Ctrl+Shift+C", self.copia_file)):
-            QShortcut(QKeySequence(s), self, activated=f)
+        self.scorciatoie = []
+        for s, f in (("Ctrl+O", self.scegli_cartella), ("Ctrl+F", self.cerca.setFocus), ("Ctrl+K", self.pannello_colori), ("F5", self.ricarica), ("F9", self.colonna), ("F11", self.apri_intero), ("Ctrl+Shift+C", self.copia_file), ("Ctrl+J", self.vai_cassaforte)):
+            self.scorciatoie.append(QShortcut(QKeySequence(s), self, activated=f))
+        QShortcut(QKeySequence("Ctrl+Q"), self, activated=self.close)
         self.griglia.setFocus()
 
     def cursore(self, nome, a, b, v, fai, largo=0):
@@ -438,7 +503,9 @@ class Finestra(QWidget):
             b.tema = t
         self.segna_colori()
         for i in self.voci_albero():
-            i.setIcon(0, icona("cartella", t.dim, 18))
+            self.segna_voce(i)
+        if self.cassa.schermata:
+            self.cassa.mostra(self.cassa.schermata)
         self.update()
 
     def vetro_grande(self):
@@ -449,7 +516,9 @@ class Finestra(QWidget):
         return self._vetro[1]
 
     def paintEvent(self, e):
-        p = QPainter(self)
+        self.sfondo(QPainter(self))
+
+    def sfondo(self, p):
         if self.paesaggio is None:
             return p.fillRect(self.rect(), QColor(self.tema.bg))
         if self._sfondo[0] != self.size():
@@ -486,8 +555,9 @@ class Finestra(QWidget):
                 p.raise_()
 
     def resizeEvent(self, e):
-        largo, alto = self.width() >= 1080, self.height() >= 660
-        for t in (self.t_intero, self.t_show, self.t_filtri, self.t_colori):
+        largo, alto = self.width() >= 1190, self.height() >= 660
+        self.tenda.setGeometry(self.rect())
+        for t in (self.t_intero, self.t_show, self.t_copri, self.t_filtri, self.t_colori):
             t.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if largo else Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.anteprima.setVisible(alto)
         self.giu.setFixedHeight(236 if alto else 82)
@@ -512,9 +582,18 @@ class Finestra(QWidget):
         i = QTreeWidgetItem([os.path.basename(p.rstrip("/")) or p])
         i.setData(0, Qt.ItemDataRole.UserRole, p)
         i.setToolTip(0, p)
-        i.setIcon(0, icona("cartella", self.tema.dim, 18))
-        i.setChildIndicatorPolicy(QTreeWidgetItem.ChildIndicatorPolicy.ShowIndicator if file.sottocartelle(p) else QTreeWidgetItem.ChildIndicatorPolicy.DontShowIndicator)
+        self.segna_voce(i)
         return i
+
+    def segna_voce(self, i):
+        """Il segno della cartella; di una privata chiusa non si vede nemmeno se ha altre cartelle dentro."""
+        p = i.data(0, Qt.ItemDataRole.UserRole)
+        chiusa = self.blocco.chiusa(p)
+        i.setIcon(0, icona("lucchetto" if chiusa else "aperto" if self.blocco.privata(p) else "cartella", self.tema.dim, 18))
+        if chiusa:
+            i.setExpanded(False)
+            i.takeChildren()
+        i.setChildIndicatorPolicy(QTreeWidgetItem.ChildIndicatorPolicy.ShowIndicator if not chiusa and file.sottocartelle(p) else QTreeWidgetItem.ChildIndicatorPolicy.DontShowIndicator)
 
     def voci_albero(self):
         v = [self.albero.topLevelItem(i) for i in range(self.albero.topLevelItemCount())]
@@ -525,10 +604,12 @@ class Finestra(QWidget):
 
     def espandi(self, i):
         i.takeChildren()
+        if self.blocco.chiusa(i.data(0, Qt.ItemDataRole.UserRole)):
+            return
         i.addChildren([self.voce(p) for p in file.sottocartelle(i.data(0, Qt.ItemDataRole.UserRole))])
 
     def scegli_cartella(self):
-        p = QFileDialog.getExistingDirectory(self, "Apri cartella", self.qui)
+        p = self.dialogo(QFileDialog.getExistingDirectory, self, "Apri cartella", self.qui)
         if p:
             self.aggiungi(p)
 
@@ -545,14 +626,24 @@ class Finestra(QWidget):
             return
         p, m = i.data(0, Qt.ItemDataRole.UserRole), QMenu(self)
         m.addAction("Apri nel gestore dei file", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(p)))
+        c = os.path.realpath(p)
+        if c in self.blocco.private:
+            m.addAction("Togli protezione…", lambda: self.togli_privata(c))
+        else:
+            m.addAction("Rendi privata", lambda: self.rendi_privata(p))
+        if not self.blocco.chiusa(p):
+            m.addAction("Metti le foto nella cassaforte…", lambda: self.cassa.aggiungi([p]))
         if p in self.imp.leggi("aggiunte", []):
             m.addAction("Togli dall'elenco", lambda: (self.imp.scrivi(aggiunte=[x for x in self.imp.leggi("aggiunte", []) if x != p]), self.radici()))
         m.exec(self.albero.viewport().mapToGlobal(q))
 
     def apri(self, p, scegli=None, intero=False):
         """Legge la cartella fuori dal filo principale; `scegli` è il percorso della foto da mostrare."""
+        if p and p != sorgente.SCHEMA and p == self.cassa.posto:
+            return self.vai_cassaforte()
         nuova = p != self.cartella
         self.giro += 1
+        self.in_attesa = None
         g = self.giro
         if nuova:
             self.lettore.svuota()
@@ -563,20 +654,37 @@ class Finestra(QWidget):
             if self.guardia.directories():
                 self.guardia.removePaths(self.guardia.directories())
             self.cartella, self.tutte, self.voti, self.cat_di = p, [], {}, {}
-            if not self.in_categoria:
+            if not self.in_categoria and not self.in_cassa:
                 self.guardia.addPath(p)
-            self.titolo.setText(self.in_categoria or os.path.basename(p.rstrip("/")) or p)
+            self.titolo.setText("Cassaforte" if self.in_cassa else self.in_categoria or os.path.basename(p.rstrip("/")) or p)
             self.s_titolo.clear()
             self.applica()
             self.vuoto("Leggo la cartella…")
             for i in self.voci_albero():
                 i.setSelected(i.data(0, Qt.ItemDataRole.UserRole) == p)
             self.elenca_categorie()
-        nome = self.in_categoria
-        percorsi = self.catalogo.percorsi(nome) if nome else None
+            self.t_cassa.setChecked(self.in_cassa)
+            self.t_cassa.colora(self.tema)
+        if self.in_cassa and not self.cassa.x:
+            self.cassa.prima_schermata()
+            return
+        if self.blocco.chiusa(p):
+            self.in_attesa = (scegli, intero)
+            self.tutte, self.voti, self.cat_di, self.schede = [], {}, {}, {}
+            self.applica()
+            return self.vuoto("Questa cartella è privata.", chiusa=True)
+        nome, cassa = self.in_categoria, self.cassa.x if self.in_cassa else None
+        percorsi, nascoste = self.catalogo.percorsi(nome) if nome else None, 0
+        if nome and self.blocco.private:
+            nascoste = len(percorsi)
+            percorsi = [x for x in percorsi if not self.blocco.chiusa(os.path.dirname(x))]
+            nascoste -= len(percorsi)
 
         def leggi():
-            if nome:
+            if cassa:
+                v, spariti = cassa.elenco()
+                v = [file.Foto(sorgente.percorso(x.id, x.nome), x.nome, x.grandezza, x.modificata if x.modificata is not None else x.aggiunta) for x in v]
+            elif nome:
                 v, spariti = file.scelti(percorsi, self.est)
             else:
                 v, spariti = file.elenca(p, self.est), []
@@ -594,13 +702,19 @@ class Finestra(QWidget):
                 return self.vuoto("Non ho il permesso di leggere questa cartella." if isinstance(e, PermissionError) else "Questa cartella non c'è più, o il disco è scollegato.")
             self.tutte, self.voti, c, spariti = r
             self.cat_di = {k: v for k, v in c.items() if v}
-            self.catalogo.togli(spariti)
-            self.catalogo.visti(c, None if nome else p)
+            if cassa:
+                if spariti:
+                    self.di("1 foto è rovinata e non si vede." if len(spariti) == 1 else f"{len(spariti)} foto sono rovinate e non si vedono.")
+            else:
+                self.catalogo.togli(spariti)
+                self.catalogo.visti(c, None if nome else p)
+            if nascoste:
+                self.di("1 foto sta in una cartella privata chiusa." if nascoste == 1 else f"{nascoste} foto stanno in cartelle private chiuse.")
             self.elenca_categorie()
             self.applica(scegli)
             self.segna_filtri()
-            if not nome:
-                self.imp.scrivi(ultima=p)
+            if not nome and not cassa:
+                self.imp.scrivi(ultima="" if self.privacy["riservata"] or self.blocco.privata(p) else p)
             if nuova and not self.cerca.hasFocus():
                 self.griglia.setFocus()
             if callable(intero):
@@ -615,6 +729,8 @@ class Finestra(QWidget):
 
     def apri_percorso(self, p):
         """Dalla riga di comando, dal gestore dei file o trascinando."""
+        if self.coperto:
+            return
         p = os.path.abspath(p)
         if os.path.isdir(p):
             self.aggiungi(p)
@@ -629,7 +745,9 @@ class Finestra(QWidget):
 
     def dropEvent(self, e):
         v = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
-        if v:
+        if v and self.in_cassa and self.cassa.x:
+            self.cassa.aggiungi(v)
+        elif v:
             self.apri_percorso(v[0])
 
     # --- Foto
@@ -656,15 +774,27 @@ class Finestra(QWidget):
                 self.griglia.verticalScrollBar().setValue(alto)
         elif self.cartella:
             leggo = (q or self.filtro.legge) and any(x not in self.schede for x in self.tutte)
-            self.vuoto("Leggo i dati delle foto…" if leggo else "Nessuna immagine con questi filtri." if self.filtro.attivo else f"Nessun nome o prompt contiene «{q}»." if q else "Nessuna foto in questa categoria." if self.in_categoria else "Nessuna immagine in questa cartella.")
+            self.vuoto("Leggo i dati delle foto…" if leggo else "Nessuna immagine con questi filtri." if self.filtro.attivo else f"Nessun nome o prompt contiene «{q}»." if q else "La cassaforte è vuota. Aggiungi le prime foto, o trascinale qui." if self.in_cassa else "Nessuna foto in questa categoria." if self.in_categoria else "Nessuna immagine in questa cartella.")
+        self.pagina()
         self.cambiata_scelta()
 
-    def vuoto(self, s, benvenuto=False):
+    def pagina(self):
+        """Quando la cassaforte ha qualcosa da chiedere, la sua schermata sta davanti alle foto."""
+        si = self.in_cassa and bool(self.cassa.schermata)
+        if si:
+            self.pila.setCurrentIndex(2)
+        for w in (self.cerca, self.ordine, self.t_nomi, self.grandezza):
+            w.setEnabled(not si)
+        self.b_cassa.setVisible(self.in_cassa and self.cassa.x is not None and not si)
+
+    def vuoto(self, s, benvenuto=False, chiusa=False):
         self.detto.setText(s)
         self.logo.setVisible(benvenuto and not (self.colori.sfondo or "C")[0] in "AB")
         self.t_apri.setVisible(benvenuto)
-        self.t_senza.setVisible(self.filtro.attivo and not benvenuto)
+        self.t_senza.setVisible(self.filtro.attivo and not benvenuto and not chiusa)
+        self.t_sblocca.setVisible(chiusa)
         self.pila.setCurrentIndex(0)
+        self.pagina()
 
     @property
     def corrente(self):
@@ -716,6 +846,8 @@ class Finestra(QWidget):
         return self.confronto or self.doppioni or (self.intero if self.intero and self.intero.isVisible() else self)
 
     def di(self, s):
+        if self.coperto:
+            return
         d = self.davanti
         (self.avviso if d is self else d).di(s)
 
@@ -750,6 +882,8 @@ class Finestra(QWidget):
         v = self.bersaglio()
         if not v:
             return self.di("Prima scegli una foto.")
+        if sorgente.in_cassa(v[0].percorso):
+            return self.cassa.togli(v)
         if self.chiedi_cestino(v, self.davanti):
             self.di(self.cestina_subito(v))
 
@@ -766,8 +900,30 @@ class Finestra(QWidget):
         m.exec()
         return m.clickedButton() is si
 
-    def cestina_subito(self, v):
-        no, i, via = 0, self.corrente, set()
+    def domanda(self, titolo, testo, altro, si, attento=False):
+        """Una domanda con due risposte; con `attento` quella già pronta è «Annulla»."""
+        m = QMessageBox(self.davanti)
+        m.setStyleSheet(stile(self.tema))
+        m.setWindowTitle(titolo)
+        m.setTextFormat(Qt.TextFormat.PlainText)
+        m.setText(testo)
+        m.setInformativeText(altro)
+        a, b = m.addButton(si, QMessageBox.ButtonRole.AcceptRole), m.addButton("Annulla", QMessageBox.ButtonRole.RejectRole)
+        m.setDefaultButton(b if attento else a)
+        m.exec()
+        return m.clickedButton() is a
+
+    def dialogo(self, f, *a):
+        """Le finestre per scegliere file possono essere del sistema: finché sono aperte il programma non è stato lasciato."""
+        self.sistema += 1
+        try:
+            return f(*a)
+        finally:
+            QTimer.singleShot(800, self, lambda: setattr(self, "sistema", self.sistema - 1))
+
+    def nel_cestino(self, v):
+        """Sposta i file e restituisce i percorsi di quelli andati davvero nel Cestino."""
+        via = set()
         try:   # su un utente nuovo la cartella che contiene il Cestino può mancare
             os.makedirs(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), mode=0o700, exist_ok=True)
         except OSError:
@@ -776,10 +932,19 @@ class Finestra(QWidget):
             r = QFile.moveToTrash(x.percorso)
             if r[0] if isinstance(r, tuple) else r:
                 via.add(x.percorso)
-            else:
-                no += 1
-        self.tutte = [x for x in self.tutte if x.percorso not in via]
         self.catalogo.togli(via)
+        return via
+
+    def cestina_subito(self, v):
+        via = self.nel_cestino(v)
+        no = len(v) - len(via)
+        self.sparite(via)
+        return ("Non ho potuto spostare la foto: questo disco non ha il Cestino, o non hai il permesso." if no and not via else f"{no} foto non spostate." if no else "Immagine nel Cestino." if len(via) == 1 else f"{len(via)} immagini nel Cestino.")
+
+    def sparite(self, via):
+        """Toglie dalla vista le foto che non ci sono più."""
+        i = self.corrente
+        self.tutte = [x for x in self.tutte if x.percorso not in via]
         self.elenca_categorie()
         self.applica()
         if self.foto:
@@ -789,7 +954,6 @@ class Finestra(QWidget):
             if self.doppioni:
                 self.doppioni.r.aggiorna()
                 self.doppioni.mostra()
-        return ("Non ho potuto spostare la foto: questo disco non ha il Cestino, o non hai il permesso." if no and not via else f"{no} foto non spostate." if no else "Immagine nel Cestino." if len(via) == 1 else f"{len(via)} immagini nel Cestino.")
 
     def menu_foto(self, q):
         if not self.griglia.indexAt(q).isValid():
@@ -804,11 +968,17 @@ class Finestra(QWidget):
             s.addAction("★" * n or "Nessuna stella", lambda n=n: self.vota(n))
         m.addMenu(self.voci_categorie(QMenu("Categorie", self)))
         m.addSeparator()
-        m.addAction("Copia immagine", self.copia_file)
+        if self.in_cassa:
+            m.addAction("Porta fuori…", self.cassa.porta_fuori)
+        else:
+            m.addAction("Copia immagine", self.copia_file)
         m.addAction("Copia prompt", self.copia_prompt)
-        m.addAction("Apri la cartella nel gestore dei file", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(self.scelta.percorso))))
+        m.addAction("Copia senza dati nascosti…", self.salva_pulita)
+        if not self.in_cassa:
+            m.addAction("Apri la cartella nel gestore dei file", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(self.scelta.percorso))))
+            m.addAction("Metti nella cassaforte…", lambda: self.cassa.aggiungi([x.percorso for x in self.bersaglio()]))
         m.addSeparator()
-        m.addAction("Sposta nel Cestino…", self.cestina)
+        m.addAction("Togli dalla cassaforte…" if self.in_cassa else "Sposta nel Cestino…", self.cestina)
         m.exec(self.griglia.viewport().mapToGlobal(q))
 
     def copia_file(self):
@@ -816,10 +986,27 @@ class Finestra(QWidget):
         v = self.bersaglio()
         if not v:
             return self.di("Prima scegli una foto.")
+        if sorgente.in_cassa(v[0].percorso):
+            return self.di("Dalla cassaforte non si copia: usa «Porta fuori…».")
         d = QMimeData()
         d.setUrls([QUrl.fromLocalFile(x.percorso) for x in v])
         QGuiApplication.clipboard().setMimeData(d)
         self.di("Immagine copiata." if len(v) == 1 else f"{len(v)} immagini copiate.")
+
+    def salva_pulita(self):
+        x = next(iter(self.bersaglio()), None)
+        if not x:
+            return self.di("Prima scegli una foto.")
+        b, e = os.path.splitext(x.nome)
+        e = ".jpg" if e.lower() in (".jpg", ".jpeg", ".heic", ".heif") else ".png"
+        dove = os.path.expanduser("~") if self.in_cassa else os.path.dirname(x.percorso)
+        p, _ = self.dialogo(QFileDialog.getSaveFileName, self.davanti, "Copia senza luogo, data, fotocamera né prompt" + (". Fuori dalla cassaforte la vedranno tutti" if self.in_cassa else ""), os.path.join(dove, b + " copia" + e), f"Immagine (*{e})")
+        if not p:
+            return
+        p = p if p.lower().endswith(e) else p + e
+        if os.path.exists(p) and not self.in_cassa and os.path.samefile(p, x.percorso):
+            return self.di("Scegli un altro nome: l'originale non si tocca.")
+        immagini.fuori(lambda: immagini.copia_pulita(x.percorso, p), lambda si, e: self.di("Copia pulita salvata." if si else "Non sono riuscito a salvare la copia."))
 
     def copia_prompt(self):
         x = self.scelta
@@ -938,6 +1125,8 @@ class Finestra(QWidget):
         self.griglia.viewport().update()
 
     def apri_intero(self):
+        if self.coperto or self.proiettore:
+            return
         if not self.scelta:
             return self.di("Prima scegli una foto.")
         if self.intero is None:
@@ -953,6 +1142,8 @@ class Finestra(QWidget):
 
     def tornato(self, foto=None):
         """Si torna qui da un'altra finestra; `foto` è quella che si stava guardando."""
+        if self.coperto:
+            return
         if self.confronto or self.doppioni:
             return self.davanti.activateWindow()
         if foto and foto.percorso in self.elenco.dove:
@@ -961,6 +1152,231 @@ class Finestra(QWidget):
             self.applica()
         self.activateWindow()
         self.griglia.setFocus()
+
+    # --- Privacy
+
+    def costruisci_privacy(self):
+        p = Pannello(self, "Privacy", self.pannello_privacy)
+        p.v.addLayout(riga(Tasto("nascondi", "Nascondi subito", "Tasto N", self.copri, pieno=True), None))
+        p.v.addWidget(scritta("Copre tutto, chiude la cassaforte e le cartelle private. Tasto N.", "dim", True))
+        self.p_scelte = {}
+        for k, n, a in (("cambio", "Nascondi se cambio programma", "Copre tutto quando passi a un'altra finestra"), ("chiedi", "Chiedi la password per tornare", "Serve la password del blocco per scoprire"),
+                        ("sfocate", "Miniature sfocate", "Si vedono solo passandoci sopra"), ("riservata", "Modalità riservata", "Non ricorda l'ultima cartella aperta")):
+            c = self.p_scelte[k] = Scelta(n, self.privacy[k], a)
+            c.toggled.connect(lambda si, k=k: self.cambia_privacy(k, si))
+            p.v.addWidget(c)
+            p.v.addWidget(scritta(a + ".", "dim", True))
+        p.v.addWidget(scritta("Cartelle private", "capo"))
+        self.p_cartelle = QVBoxLayout()
+        self.p_cartelle.setSpacing(2)
+        p.v.addLayout(self.p_cartelle)
+        self.p_richiudi = Tasto("lucchetto", "Richiudi adesso", None, self.richiudi_private)
+        self.p_password = Tasto(None, "Cambia la password del blocco…", None, self.cambia_blocco)
+        for t in (self.p_richiudi, self.p_password):
+            p.v.addLayout(riga(t, None))
+        p.v.addWidget(scritta("Il blocco vale solo dentro Kenoma Viewer: dal gestore dei file le foto si vedono ancora. Per nasconderle davvero usa la cassaforte.", "riquadro", True))
+        p.v.addStretch(1)
+        return p
+
+    def pannello_privacy(self):
+        self.scrivi_privacy()
+        self.apri_pannello(self.pan_privacy)
+
+    def scrivi_privacy(self):
+        svuota(self.p_cartelle)
+        if not self.blocco.private:
+            self.p_cartelle.addWidget(scritta("Nessuna. Fai clic destro su una cartella e scegli «Rendi privata».", "dim", True))
+        for c in sorted(self.blocco.private):
+            n = Titolo(os.path.basename(c) or c, toolTip=c)
+            n.setMinimumWidth(40)
+            t, s = Tasto(None, "Togli…", "Togli la protezione", lambda c=c: self.togli_privata(c)), QLabel()
+            s.setPixmap(icona("aperto" if c in self.blocco.aperte else "lucchetto", self.tema.dim).pixmap(18, 18))
+            x = riga(s, n, t)
+            x.setStretch(1, 1)
+            self.p_cartelle.addLayout(x)
+        self.p_richiudi.setVisible(bool(self.blocco.aperte))
+        self.p_password.setVisible(self.blocco.pronto)
+        self.posa_pannello()
+        QTimer.singleShot(0, self.posa_pannello)
+
+    def cambia_privacy(self, k, si):
+        if k == "chiedi" and si and not self.blocco.pronto and not self.crea_blocco():
+            self.p_scelte[k].setChecked(False)
+            return
+        self.privacy[k] = si
+        self.imp.scrivi(privacy=self.privacy)
+        if k == "riservata" and si:
+            self.imp.scrivi(ultima="")
+        self.griglia.viewport().update()
+        self.anteprima.update()
+        self.scrivi_privacy()
+
+    def crea_blocco(self):
+        """La prima volta si sceglie la password del blocco. Vero se adesso c'è."""
+        def va(a, b):
+            if len(a) < blocco.MINIMO:
+                return f"Servono almeno {blocco.MINIMO} caratteri."
+            return "Le due password non sono uguali." if a != b else None if self.blocco.scegli(a) else "Non riesco a salvare le impostazioni."
+        return bool(Domanda(self, self.tema, "Password del blocco", "Scegli una password per le cartelle private e per tornare dopo «Nascondi». Usane una diversa da quella della cassaforte: questo è un blocco semplice.", ("Password", "Scrivila di nuovo"), "Salva", va).exec())
+
+    def chiedi_blocco(self, motivo):
+        if not self.blocco.pronto:
+            return True
+        va = lambda a: None if self.blocco.giusta(a) else "Password sbagliata."
+        return bool(Domanda(self, self.tema, "Password del blocco", motivo, ("Password",), "Continua", va).exec())
+
+    def cambia_blocco(self):
+        if self.chiedi_blocco("Scrivi la password del blocco che usi adesso.") and self.crea_blocco():
+            self.di("Password del blocco cambiata.")
+
+    def rendi_privata(self, p):
+        if not self.blocco.pronto and not self.crea_blocco():
+            return
+        if not self.blocco.rendi(p):
+            return self.di("Non riesco a salvare le impostazioni.")
+        if self.blocco.privata(self.imp.leggi("ultima", "")):
+            self.imp.scrivi(ultima="")
+        self.dopo_blocco()
+        self.di(f"«{os.path.basename(p.rstrip('/')) or p}» ora è privata.")
+
+    def togli_privata(self, c):
+        if self.chiedi_blocco(f"Per togliere la protezione a «{os.path.basename(c) or c}» scrivi la password del blocco."):
+            self.blocco.togli(c)
+            self.dopo_blocco()
+            if self.cartella and self.in_attesa:
+                self.apri(self.cartella, *self.in_attesa)
+
+    def sblocca(self):
+        c, v = self.cartella, self.in_attesa or (None, False)
+        if c and self.chiedi_blocco("Questa cartella è privata. Scrivi la password del blocco."):
+            self.blocco.sblocca(c)
+            self.dopo_blocco()
+            self.apri(c, *v)
+
+    def richiudi_private(self):
+        self.blocco.aperte.clear()
+        self.dopo_blocco()
+
+    def dopo_blocco(self):
+        """Dopo un cambio nelle cartelle private: via dalla vista e dalla memoria ciò che ora è chiuso."""
+        chiusa = lambda x: not sorgente.in_cassa(x.percorso) and self.blocco.chiusa(os.path.dirname(x.percorso))
+        if self.blocco.private - self.blocco.aperte:
+            self.sgombra(chiusa)
+        for i in list(self.voci_albero()):
+            try:
+                self.segna_voce(i)
+            except RuntimeError:   # era dentro una cartella appena richiusa
+                pass
+        self.elenca_categorie()
+        self.scrivi_privacy()
+        if self.cartella and (self.blocco.chiusa(self.cartella) or any(chiusa(x) for x in self.tutte)):
+            self.apri(self.cartella)
+
+    def sgombra(self, via):
+        """Chiude le finestre che mostrano foto per cui `via` è vero, e dimentica ciò che è stato letto."""
+        p = self.proiettore
+        if p and any(via(x) for x in p.regia.foto):
+            p.close()
+        if self.confronto and any(via(c.foto) for c in self.confronto.celle):
+            self.confronto.close()
+        if self.doppioni and any(via(v.foto) for v in self.doppioni.r.voci):
+            self.doppioni.close()
+        if self.intero and self.intero.isVisible() and self.scelta and via(self.scelta):
+            self.intero.close()
+        self.lettore.dimentica()
+        self.schede = {x: s for x, s in self.schede.items() if not via(x)}
+        self.attesa = None
+        self.riempi([])
+        self.scrivi_info()
+        self.griglia.viewport().update()
+
+    def copri(self):
+        """Tasto N: copre tutto all'istante. La cassaforte e le cartelle private si richiudono."""
+        if self.coperto:
+            return
+        self.coperto = True
+        for _ in range(12):   # menu e domande rimasti aperti
+            w = QApplication.activePopupWidget() or QApplication.activeModalWidget()
+            if w is None or w is self.doppioni:
+                break
+            w.reject() if hasattr(w, "reject") else w.close()
+        for w in (self.proiettore, self.confronto, self.doppioni, self.intero):
+            if w:
+                w.close()
+        for p, t in self.pannelli:
+            p.hide()
+            t.setChecked(t is self.t_filtri and self.filtro.attivo)
+            t.colora(self.tema)
+        self.avviso.hide()
+        self.nascosti = [w for w in self.findChildren(QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly) if w is not self.tenda and not w.isWindow() and not w.isHidden()]
+        for w in self.nascosti:
+            w.hide()
+        for s in self.scorciatoie:
+            s.setEnabled(False)
+        self.tenda.logo.setVisible(self.paesaggio is None and self.height() > 480)
+        self.tenda.setGeometry(self.rect())
+        self.tenda.show()
+        self.tenda.raise_()
+        self.tenda.setFocus()
+        self.repaint()
+        self.chiudi_cassaforte(False)
+        self.cassa.chiudi()   # anche ciò che era scritto nei campi
+        if self.blocco.aperte:
+            self.richiudi_private()
+
+    def scopri(self):
+        if not self.coperto or self.privacy["chiedi"] and not self.chiedi_blocco("Scrivi la password del blocco per tornare alle immagini."):
+            return
+        self.coperto = False
+        self.tenda.hide()
+        for w in self.nascosti:
+            w.show()
+        self.nascosti = []
+        for s in self.scorciatoie:
+            s.setEnabled(True)
+        self.griglia.setFocus()
+        if self.in_cassa:
+            self.cassa.prima_schermata()
+        elif self.cartella:
+            self.ricarica()
+
+    def programma_lasciato(self):
+        if self.privacy["cambio"] and not self.sistema and QGuiApplication.applicationState() == Qt.ApplicationState.ApplicationInactive:
+            self.copri()
+
+    def lascia(self):
+        """Lo schermo si blocca o il PC va a dormire."""
+        self.chiudi_cassaforte()
+        if self.blocco.aperte:
+            self.richiudi_private()
+
+    # --- Cassaforte
+
+    def vai_cassaforte(self):
+        if self.coperto or self.proiettore or self.confronto or self.doppioni:
+            return
+        if self.cassa.schermata != "aggiungi":
+            self.cassa.schermata = None
+        for p, t in self.pannelli:
+            if p.isVisible():
+                self.apri_pannello(p)
+        self.apri(sorgente.SCHEMA)
+
+    def chiudi_cassaforte(self, torna=True):
+        if not self.cassa.x:
+            return
+        self.cassa.chiudi()
+        self.giro += 1
+        if self.in_cassa:
+            self.tutte, self.voti, self.cat_di, self.schede, self.filtro = [], {}, {}, {}, Filtro()
+            self.cerca.clear()
+        self.sgombra(lambda x: sorgente.in_cassa(x.percorso))
+        if self.in_cassa:
+            self.applica()
+            self.cassa.prima_schermata()
+            self.segna_filtri()
+            if torna:
+                self.di("Cassaforte chiusa.")
 
     # --- Filtri
 
@@ -971,7 +1387,19 @@ class Finestra(QWidget):
 
     @property
     def qui(self):
-        return self.cartella if self.cartella and not self.in_categoria else os.path.expanduser("~")
+        return self.cartella if self.cartella and not self.in_categoria and not self.in_cassa else os.path.expanduser("~")
+
+    @property
+    def in_cassa(self):
+        return self.cartella == sorgente.SCHEMA
+
+    @property
+    def nomi_qui(self):
+        """Le categorie da offrire: nella cassaforte anche quelle nate lì, che fuori non compaiono."""
+        return sorted(set(self.catalogo.colori) | set(categorie.di_cassa), key=str.casefold) if self.in_cassa else self.catalogo.nomi
+
+    def colore_di(self, n):
+        return self.catalogo.colori.get(n) or categorie.di_cassa.get(n, {}).get("colore") or self.tema.dim
 
     def filtra(self, f):
         if f != self.filtro:
@@ -995,10 +1423,10 @@ class Finestra(QWidget):
         self.f_prompt.setChecked(f.prompt)
         self.f_prompt.blockSignals(False)
         svuota(self.f_cat)
-        for n in self.catalogo.nomi + [filtri.SENZA]:
+        for n in self.nomi_qui + [filtri.SENZA]:
             t = Tasto(None, "Senza categoria" if n == filtri.SENZA else n.replace("&", "&&"), None, lambda n=n: self.filtra_categoria(n))
             if n != filtri.SENZA:
-                t.setIcon(pallino(self.catalogo.colori[n]))
+                t.setIcon(pallino(self.colore_di(n)))
                 t.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             t.setCheckable(True)
             t.setChecked(n in f.categorie)
@@ -1049,7 +1477,7 @@ class Finestra(QWidget):
         return self.cat_di.get(x.percorso, ())
 
     def elenca_categorie(self):
-        n = self.catalogo.conti()
+        n = self.catalogo.conti(self.blocco.chiusa if self.blocco.private - self.blocco.aperte else None)
         self.lista.clear()
         for c in self.catalogo.nomi:
             i = QListWidgetItem(pallino(self.catalogo.colori[c]), f"{c}   {n.get(c, 0)}")
@@ -1076,20 +1504,22 @@ class Finestra(QWidget):
 
     def voci_categorie(self, m):
         v = self.bersaglio()
-        for c in self.catalogo.nomi:
-            a = m.addAction(pallino(self.catalogo.colori[c]), c.replace("&", "&&"))
+        for c in self.nomi_qui:
+            a = m.addAction(pallino(self.colore_di(c)), c.replace("&", "&&"))
             ce = bool(v) and all(c in self.categorie_di(x) for x in v)
             a.setCheckable(True)
             a.setChecked(ce)
             a.triggered.connect(lambda *_, c=c, ce=ce: self.assegna(c, not ce))
-        if self.catalogo.nomi:
+        if self.nomi_qui:
             m.addSeparator()
         m.addAction("Nuova categoria…", self.nuova_e_assegna)
         return m
 
     def nuova_e_assegna(self):
         s = self.chiedi_nome("Nuova categoria")
-        if s:
+        if s and self.in_cassa:   # nata nella cassaforte, resta nella cassaforte
+            self.assegna(next((n for n in self.nomi_qui if n.casefold() == s.casefold()), s), True)
+        elif s:
             self.assegna(self.catalogo.crea(s), True)
 
     def menu_categorie(self):
@@ -1104,6 +1534,8 @@ class Finestra(QWidget):
 
     def assegna(self, nome, si):
         v, errore, nuove = self.bersaglio(), None, {}
+        if self.in_cassa:
+            categorie.in_cassa(nome, self.catalogo.colori.get(nome))
         for x in v:
             c = tuple(n for n in categorie.leggi(x.percorso) if n != nome) + ((nome,) if si else ())
             e = categorie.scrivi(x.percorso, c)
@@ -1112,7 +1544,8 @@ class Finestra(QWidget):
             else:
                 nuove[x.percorso] = c
                 self.cat_di[x.percorso] = c
-        self.catalogo.visti(nuove)
+        if not self.in_cassa:
+            self.catalogo.visti(nuove)
         for p in nuove:
             self.elenco.cambiata(p)
         self.elenca_categorie()
@@ -1191,7 +1624,7 @@ class Finestra(QWidget):
     # --- Confronto e doppioni
 
     def confronta(self, foto=None, padre=None):
-        if self.confronto or (self.proiettore is not None):
+        if self.coperto or self.confronto or (self.proiettore is not None):
             return
         v = foto or self.selezionate()
         if foto is None and len(v) < 2 and self.scelta and len(self.foto) > 1:
@@ -1208,8 +1641,10 @@ class Finestra(QWidget):
         self.confronto.setFocus()
 
     def apri_doppioni(self):
-        if self.doppioni or self.confronto:
+        if self.coperto or self.doppioni or self.confronto:
             return
+        if self.in_cassa:
+            return self.di("I doppioni si cercano nelle cartelle, non nella cassaforte.")
         if not self.cartella:
             return self.di("Prima apri una cartella.")
         self.doppioni = Doppioni(self)
@@ -1272,7 +1707,7 @@ class Finestra(QWidget):
         self.segna_show()
 
     def scegli_musica(self):
-        v, _ = QFileDialog.getOpenFileNames(self, "Scegli uno o più brani", QStandardPaths.writableLocation(QStandardPaths.StandardLocation.MusicLocation), "Musica (" + " ".join(f"*.{x} *.{x.upper()}" for x in palco.SUONI) + ")")
+        v, _ = self.dialogo(QFileDialog.getOpenFileNames, self, "Scegli uno o più brani", QStandardPaths.writableLocation(QStandardPaths.StandardLocation.MusicLocation), "Musica (" + " ".join(f"*.{x} *.{x.upper()}" for x in palco.SUONI) + ")")
         if v:
             self.spettacolo.musica = self.spettacolo.musica + v
             self.scrive.start()
@@ -1293,6 +1728,8 @@ class Finestra(QWidget):
         if not n or not self.cartella:
             return self.di("Scrivi prima un nome." if not n else "Prima apri una cartella.")
         v = self.selezionate()
+        if self.in_cassa:
+            return self.di("Gli spettacoli della cassaforte non si salvano: l'elenco resterebbe fuori, in chiaro.")
         nomi = [x.percorso for x in v] if len(v) > 1 else [x.percorso for x in self.foto] if self.filtro.attivo or self.cerca.text().strip() else None
         self.salvati = [x for x in self.salvati if x["nome"] != n] + [{"nome": n, "cartella": self.cartella, "file": nomi, "titolo": self.s_titolo.text(), "scelte": self.spettacolo.dizionario()}]
         self.imp.scrivi(spettacoli=self.salvati)
@@ -1318,7 +1755,7 @@ class Finestra(QWidget):
         self.apri(c, None, poi)
 
     def avvia_slideshow(self, foto=None):
-        if self.proiettore or self.confronto or self.doppioni:
+        if self.coperto or self.proiettore or self.confronto or self.doppioni:
             return
         scelte = self.selezionate() if len(self.selezionate()) > 1 and not (self.intero and self.intero.isVisible()) else []
         v = foto or scelte or self.foto
@@ -1331,7 +1768,7 @@ class Finestra(QWidget):
         schermo = schermi[i - 1] if 0 < i <= len(schermi) else self.screen()
 
         def parti(secondi=0):
-            if self.proiettore is not None:
+            if self.proiettore is not None or self.coperto or any(not sorgente.esiste(x.percorso) for x in v if sorgente.in_cassa(x.percorso)):
                 return
             if self.intero and self.intero.isVisible():
                 self.intero.close()
@@ -1352,6 +1789,8 @@ class Finestra(QWidget):
 
     def keyPressEvent(self, e):
         k, K = e.key(), Qt.Key
+        if self.coperto:
+            return
         if e.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier):
             return super().keyPressEvent(e)
         if k == K.Key_Escape:
@@ -1377,15 +1816,20 @@ class Finestra(QWidget):
             self.confronta()
         elif k == K.Key_S:
             self.avvia_slideshow()
+        elif k == K.Key_N:
+            self.copri()
         elif e.text() and e.text() in "012345":
             self.vota(int(e.text()))
         else:
             super().keyPressEvent(e)
 
     def closeEvent(self, e):
+        if self.cassa.al_lavoro and not self.coperto and not self.domanda("Kenoma Viewer", "Sto ancora lavorando sulla cassaforte", "Ciò che è già pronto è al sicuro, il resto no. Gli originali non sono stati toccati.", "Esci lo stesso", attento=True):
+            return e.ignore()
+        self.chiudi_cassaforte(False)
         self.imp.scrivi(lato=self.grandezza.value(), finestra=[self.width(), self.height(), self.isMaximized()], colori=self.colori.dizionario(), spettacolo=self.spettacolo.dizionario())
         for w in (self.proiettore, self.confronto, self.doppioni, self.intero):
             if w:
                 w.close()
-        self.lettore.svuota()
+        self.lettore.dimentica()
         e.accept()

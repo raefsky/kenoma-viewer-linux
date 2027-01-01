@@ -3,8 +3,10 @@ import os
 from collections import OrderedDict
 from functools import lru_cache
 
-from PyQt6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QColorSpace, QImage, QImageIOHandler, QImageReader, QPixmap
+from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QObject, QRunnable, QSize, Qt, QThreadPool, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QColorSpace, QImage, QImageIOHandler, QImageReader, QPainter, QPixmap
+
+from . import sorgente
 
 QImageReader.setAllocationLimit(2048)
 ESCLUSI = {"svg", "svgz", "pdf"}   # non sono fotografie
@@ -31,17 +33,43 @@ def _con_gdk(percorso):
         return QImage()
     from gi.repository import GdkPixbuf, GLib
     try:
-        p = GdkPixbuf.Pixbuf.new_from_file(percorso)
-    except GLib.Error:
+        if sorgente.in_cassa(percorso):
+            c = GdkPixbuf.PixbufLoader()
+            try:
+                c.write(sorgente.dati(percorso))
+            finally:
+                c.close()
+            p = c.get_pixbuf()
+            if p is None:
+                return QImage()
+        else:
+            p = GdkPixbuf.Pixbuf.new_from_file(percorso)
+    except (GLib.Error, OSError):
         return QImage()
     b = p.get_pixels()
     return QImage(b, p.get_width(), p.get_height(), p.get_rowstride(), QImage.Format.Format_RGBA8888 if p.get_has_alpha() else QImage.Format.Format_RGB888).copy()
 
 
+def _lettore(percorso):
+    """Il lettore di Qt, dal disco oppure dalla memoria per le foto della cassaforte."""
+    if sorgente.in_cassa(percorso):
+        r = QImageReader()
+        try:
+            r.byte = QByteArray(sorgente.dati(percorso))
+        except OSError:
+            r.byte = QByteArray()
+        r.nastro = QBuffer(r.byte)
+        r.nastro.open(QIODevice.OpenModeFlag.ReadOnly)
+        r.setDevice(r.nastro)
+    else:
+        r = QImageReader(percorso)
+    r.setDecideFormatFromContent(True)
+    return r
+
+
 def leggi(percorso, lato=0):
     """L'immagine diritta, nei colori dello schermo. Con `lato` si riduce già in lettura. Restituisce anche la misura vera."""
-    r = QImageReader(percorso)
-    r.setDecideFormatFromContent(True)
+    r = _lettore(percorso)
     r.setAutoTransform(True)
     m = r.size()
     if lato and m.isValid() and max(m.width(), m.height()) > lato:
@@ -67,14 +95,42 @@ def leggi(percorso, lato=0):
 
 def misura(percorso):
     """Solo la misura, senza leggere tutta la foto."""
-    r = QImageReader(percorso)
-    r.setDecideFormatFromContent(True)
+    r = _lettore(percorso)
     m = r.size()
     if not m.isValid():
         m = leggi(percorso, 64)[1]
     elif r.transformation() & QImageIOHandler.Transformation.TransformationRotate90:
         m = m.transposed()
     return (m.width(), m.height()) if m.isValid() and m.height() > 0 else None
+
+
+def copia_pulita(origine, destinazione):
+    """Ridisegna i soli punti dell'immagine in un file nuovo: luogo, data, fotocamera e prompt non passano."""
+    import tempfile
+    i, _ = leggi(origine)
+    if i.isNull() or os.path.exists(destinazione) and not sorgente.in_cassa(origine) and os.path.samefile(origine, destinazione):
+        return False
+    jpg = os.path.splitext(destinazione)[1].lower() in (".jpg", ".jpeg")
+    n = QImage(i.size(), QImage.Format.Format_RGB32 if jpg or not i.hasAlphaChannel() else QImage.Format.Format_ARGB32_Premultiplied)
+    n.fill(Qt.GlobalColor.white if jpg else Qt.GlobalColor.transparent)
+    p = QPainter(n)
+    p.drawImage(0, 0, i)
+    p.end()
+    b = QByteArray()
+    q = QBuffer(b)
+    q.open(QIODevice.OpenModeFlag.WriteOnly)
+    if not n.save(q, "JPEG" if jpg else "PNG", 95 if jpg else -1):
+        return False
+    fd, t = tempfile.mkstemp(dir=os.path.dirname(destinazione), prefix=".kenoma-")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(bytes(b))
+        os.chmod(t, 0o644)
+        os.replace(t, destinazione)
+    except OSError:
+        os.unlink(t)
+        return False
+    return True
 
 
 class _Ponte(QObject):
@@ -138,6 +194,13 @@ class Lettore(QObject):
         self.attese.clear()
         self.rotte.clear()
 
+    def dimentica(self):
+        """Toglie dalla memoria ogni foto già letta."""
+        self.svuota()
+        self.mini.clear()
+        self.misure.clear()
+        self.peso = 0
+
     def miniatura(self, f, lato):
         k = (f.percorso, f.data, f.peso, lato)
         if k in self.mini:
@@ -164,7 +227,7 @@ class Lettore(QObject):
                 return
             i, m = r
             if i.isNull():
-                if not os.path.exists(f.percorso):
+                if not sorgente.esiste(f.percorso):
                     return   # spostata, non rotta: se torna si rilegge
                 self.rotte.add(k[:3])
             else:

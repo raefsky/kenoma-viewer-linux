@@ -4,7 +4,7 @@ import os
 
 from PyQt6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QScrollArea, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
 RISORSE = os.path.join(os.path.dirname(__file__), "risorse")
 
@@ -54,6 +54,14 @@ def _icona(nome, p):
         R(3, 5, 8, 14); R(13, 5, 8, 14)
     elif nome == "doppioni":
         R(4, 4, 11, 11); R(9, 9, 11, 11)
+    elif nome == "lucchetto":
+        R(5, 11, 14, 9); p.drawArc(QRectF(8, 4, 8, 14), 0, 180 * 16); L((12, 14.5), (12, 16.5))
+    elif nome == "aperto":
+        R(5, 11, 14, 9); p.drawArc(QRectF(8, 3, 8, 14), 20 * 16, 160 * 16); L((12, 14.5), (12, 16.5))
+    elif nome == "scudo":
+        L((12, 3.5), (19, 6), (19, 12), (16.5, 17), (12, 20.5), (7.5, 17), (5, 12), (5, 6), (12, 3.5)); L((9, 11.8), (11.3, 14), (15.2, 9.6))
+    elif nome == "nascondi":
+        p.drawArc(QRectF(2.5, 6.5, 19, 15), 30 * 16, 120 * 16); p.drawArc(QRectF(2.5, 2.5, 19, 15), 210 * 16, 120 * 16); E(12, 12, 2.6); L((5, 19.5), (19, 4.5))
     elif nome == "aggiungi":
         L((12, 5), (12, 19)); L((5, 12), (19, 12))
 
@@ -72,6 +80,11 @@ def icona(nome, colore, lato=20):
         p.end()
         v.addPixmap(m)
     return v
+
+
+def sfocata(m):
+    """Solo macchie di colore: dalla miniatura non si riconosce più niente."""
+    return m.scaled(12, 12, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation).scaled(96, 96, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
 
 
 def pallino(colore, lato=16):
@@ -258,6 +271,52 @@ class Pannello(Riquadro):
         self.setFixedHeight(min(massimo, h + 84))
 
 
+class Domanda(QDialog):
+    """Chiede una o più password in una finestrella. `va` riceve ciò che è scritto e dice che cosa non va, o nulla."""
+
+    def __init__(self, padre, tema, titolo, detto, campi, pulsante, va):
+        super().__init__(padre)
+        self.va, self.errori = va, 0
+        self.setWindowTitle(titolo)
+        self.setStyleSheet(stile(tema))
+        v = QVBoxLayout(self)
+        v.setContentsMargins(22, 20, 22, 18)
+        v.setSpacing(10)
+        v.addWidget(scritta(detto, None, True))
+        self.campi = []
+        for n in campi:
+            c = QLineEdit(accessibleName=n, echoMode=QLineEdit.EchoMode.Password)
+            v.addWidget(scritta(n, "forte"))
+            v.addWidget(c)
+            self.campi.append(c)
+        self.male = scritta("", "accento", True)
+        v.addWidget(self.male)
+        self.si, no = QPushButton(pulsante, default=True), QPushButton("Annulla", autoDefault=False)
+        self.si.clicked.connect(self.conferma)
+        no.clicked.connect(self.reject)
+        v.addLayout(riga(None, no, self.si))
+        self.setMinimumWidth(400)
+        self.finished.connect(lambda *_: [c.clear() for c in self.campi])
+        self.campi[0].setFocus()
+
+    def conferma(self):
+        s = self.va(*(c.text() for c in self.campi))
+        if not s:
+            return self.accept()
+        self.errori += 1
+        self.male.setText(s)
+        self.campi[0].setFocus()
+        self.campi[0].selectAll()
+        if self.errori % 3 == 0:   # chi va a caso deve aspettare
+            self.si.setEnabled(False)
+            self.male.setText("Troppi tentativi: aspetta 10 secondi.")
+            QTimer.singleShot(10_000, self, self.riprova)
+
+    def riprova(self):
+        self.si.setEnabled(True)
+        self.male.setText("Puoi riprovare.")
+
+
 class Avviso(QLabel):
     def __init__(self, padre):
         super().__init__(padre)
@@ -314,6 +373,13 @@ def stile(t):
     QLabel#titolo {{ font-size: 20px; font-weight: bold; }}
     QLabel#capo {{ font-size: 13px; font-weight: 600; color: {t.dim}; }}
     QLabel#dim {{ font-size: 13px; color: {t.dim}; }}
+    QLabel#forte {{ font-weight: 600; }}
+    QLabel#accento {{ color: {t.accT}; }}
+    QLabel#riquadro {{ background: {t.alto}; border-radius: {r}px; padding: 12px; }}
+    QLabel#chiave {{ background: {t.alto}; border-radius: {r}px; padding: 9px 4px; font-family: monospace; font-size: 19px; font-weight: bold; }}
+    QRadioButton {{ spacing: 8px; }}
+    QRadioButton::indicator {{ width: 14px; height: 14px; border-radius: 9px; border: 2px solid {t.dim}; }}
+    QRadioButton::indicator:checked {{ background: {t.acc}; border-color: {t.accT}; }}
     QLabel#avviso {{ background: {t.alto}; border: 1px solid {t.riga}; border-radius: {r}px; padding: 10px 18px; }}
     QToolButton {{ background: transparent; border: none; border-radius: {r}px; padding: 7px 9px; }}
     QToolButton:hover {{ background: {t.alto}; }}
