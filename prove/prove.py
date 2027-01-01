@@ -1,5 +1,5 @@
 # Kenoma Viewer per Linux
-# Copyright (C) 2026-2027 raefsky
+# Copyright (C) 2026-2027 Roberto Lanza (FreeDooMInd Studios)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Prove automatiche: si lanciano con l'app installata e uno schermo (anche finto, con xvfb-run)."""
 import faulthandler

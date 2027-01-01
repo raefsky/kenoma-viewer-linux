@@ -1,5 +1,5 @@
 Kenoma Viewer per Linux
-Copyright (C) 2026-2027 raefsky
+Copyright (C) 2026-2027 Roberto Lanza (FreeDooMInd Studios)
 
 CODICE
 Tutto il codice (cartelle kenoma_viewer/ e prove/, e gli script) e' software libero,
@@ -8,9 +8,9 @@ Il testo completo e' nel file LICENSE. La cartella prove/cassa-del-mac contiene 
 cassaforte finta, con soli disegni di prova, ed e' coperta dalla stessa licenza.
 
 GRAFICA
-Logo, fenice, icone e sfondi (kenoma_viewer/risorse/) sono di raefsky, tutti i diritti
+Logo, fenice, icone e sfondi (kenoma_viewer/risorse/) sono di Roberto Lanza (FreeDooMInd Studios), tutti i diritti
 riservati. NON sono coperti dalla GPL. Si possono ridistribuire solo inalterati e insieme
-a Kenoma Viewer. Il nome "Kenoma" e la fenice identificano il progetto dell'autore e non
+a Kenoma Viewer. Il nome "Kenoma" e la fenice identificano il progetto di FreeDooMInd Studios e non
 si possono usare per altri prodotti.
 
 LIBRERIE DI TERZI (non incluse nel repository, installate dal sistema)

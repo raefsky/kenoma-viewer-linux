@@ -1,5 +1,5 @@
 # Kenoma Viewer per Linux
-# Copyright (C) 2026-2027 raefsky
+# Copyright (C) 2026-2027 Roberto Lanza (FreeDooMInd Studios)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Le cartelle private: un blocco semplice, che vale solo dentro il programma. I file restano leggibili dal gestore dei file.
 Della password si tiene solo un'impronta, per riconoscerla. Cancellando blocco.json si riparte da zero."""

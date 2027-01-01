@@ -1,5 +1,5 @@
 # Kenoma Viewer per Linux
-# Copyright (C) 2026-2027 raefsky
+# Copyright (C) 2026-2027 Roberto Lanza (FreeDooMInd Studios)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Clic veri su XFCE, terza parte: privacy, blocco, cassaforte finta; alla fine l'uscita."""
 import os

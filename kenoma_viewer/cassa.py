@@ -1,5 +1,5 @@
 # Kenoma Viewer per Linux
-# Copyright (C) 2026-2027 raefsky
+# Copyright (C) 2026-2027 Roberto Lanza (FreeDooMInd Studios)
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Le schermate della cassaforte e ciò che fanno. Password e chiavi scritte qui restano solo in memoria."""
 import hashlib

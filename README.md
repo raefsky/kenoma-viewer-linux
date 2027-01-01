@@ -20,6 +20,10 @@ Serve Debian 12, Ubuntu 24.04, Mint 22 o LMDE 6, oppure una versione più recent
 
 La cassaforte cifra le foto con algoritmi e librerie standard, ma nessun programma puo' garantire sicurezza assoluta. Il programma e' fornito senza alcuna garanzia, come dice la licenza. Conserva sempre la password e la chiave di recupero: senza di esse le foto cifrate non si possono aprire, neppure dall'autore. Tieni una copia di riserva delle foto importanti.
 
+### Avviso sulla cifratura
+
+Questo programma include funzioni di cifratura, fornite dalla libreria standard `cryptography`. In alcuni paesi l'uso, l'importazione o l'esportazione di software con cifratura può essere soggetto a regole o restrizioni. Chi scarica o usa il programma è responsabile del rispetto delle leggi del proprio paese.
+
 ## Licenza
 
 Il codice e' software libero, sotto **GNU GPL versione 3 o successiva**: vedi il file `LICENSE`. Logo, fenice, icone e sfondi hanno diritti riservati (vedi `NOTICE`).

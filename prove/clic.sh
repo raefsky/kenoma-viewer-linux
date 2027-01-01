@@ -1,6 +1,6 @@
 #!/bin/bash
 # Kenoma Viewer per Linux
-# Copyright (C) 2026-2027 raefsky
+# Copyright (C) 2026-2027 Roberto Lanza (FreeDooMInd Studios)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Una parte delle prove con clic veri: una sessione XFCE tutta sua. Uso: clic.sh <parte> <cartella delle schermate>
 set -u; N=$1; export USCITA=$2/clic$N; mkdir -p "$USCITA"; export HOME=$HOME/casa$N; mkdir -p "$HOME/.config"; echo 'XDG_PICTURES_DIR="$HOME/Immagini"' > "$HOME/.config/user-dirs.dirs"

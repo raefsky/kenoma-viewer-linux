@@ -1,6 +1,6 @@
 #!/bin/bash
 # Kenoma Viewer per Linux
-# Copyright (C) 2026-2027 raefsky
+# Copyright (C) 2026-2027 Roberto Lanza (FreeDooMInd Studios)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Apre il programma installato dentro una vera sessione XFCE e ne fa le schermate.
 set -u; U=${1:?cartella}; mkdir -p "$U"; F=$HOME/Immagini; python3 prove/immagini_finte.py "$F"

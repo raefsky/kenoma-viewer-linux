@@ -1,6 +1,6 @@
 #!/bin/sh
 # Kenoma Viewer per Linux
-# Copyright (C) 2026-2027 raefsky
+# Copyright (C) 2026-2027 Roberto Lanza (FreeDooMInd Studios)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Costruisce il pacchetto .deb. Serve dpkg-deb, presente in ogni Debian e derivata.
 set -e
@@ -41,11 +41,11 @@ Upstream-Name: kenoma-viewer
 Source: https://github.com/raefsky/kenoma-viewer-linux
 
 Files: *
-Copyright: 2026-2027 raefsky
+Copyright: 2026-2027 Roberto Lanza (FreeDooMInd Studios)
 License: GPL-3+
 
 Files: usr/share/kenoma-viewer/kenoma_viewer/risorse/* usr/share/icons/*
-Copyright: 2026-2027 raefsky
+Copyright: 2026-2027 Roberto Lanza (FreeDooMInd Studios)
 License: Kenoma-grafica
  Logo, fenice, icone e sfondi: tutti i diritti riservati. Non sono coperti dalla
  GPL. Si possono ridistribuire solo inalterati e insieme a Kenoma Viewer.
@@ -72,7 +72,7 @@ Architecture: all
 Installed-Size: $(du -sk "$D/usr" | cut -f1)
 Depends: python3 (>= 3.10), python3-pyqt6, python3-numpy, python3-pil, python3-mutagen, python3-cryptography, xdg-utils
 Recommends: qt6-image-formats-plugins, qt6-translations-l10n, kimageformat6-plugins, python3-gi, gir1.2-gdkpixbuf-2.0, heif-gdk-pixbuf, libheif-plugin-libde265, python3-pyqt6.qtmultimedia, gstreamer1.0-plugins-good, gstreamer1.0-libav, ffmpeg
-Maintainer: raefsky <128406811+raefsky@users.noreply.github.com>
+Maintainer: Roberto Lanza <128406811+raefsky@users.noreply.github.com>
 Homepage: https://github.com/raefsky/kenoma-viewer-linux
 Description: visualizzatore di foto con slideshow, categorie e temi
  Sfoglia le cartelle, guarda le foto a schermo intero, legge i dati di
