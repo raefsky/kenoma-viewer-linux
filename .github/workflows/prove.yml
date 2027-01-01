@@ -70,3 +70,23 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: schermate-xfce, path: schermate, retention-days: 5 }
+  clic:
+    needs: pacchetto
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: debian:13
+    env: { DEBIAN_FRONTEND: noninteractive }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pacchetto, path: uscita }
+      - run: apt-get update -qq && apt-get install -y -qq ./uscita/*.deb xfce4 xvfb dbus-x11 scrot xdotool x11-utils procps fonts-noto-core qt6-translations-l10n >/tmp/apt.txt 2>&1 || { tail -30 /tmp/apt.txt; exit 1; }
+      - name: Ogni pulsante con clic veri
+        run: |
+          mkdir -p schermate
+          for n in 1 2 3; do useradd -m prova$n; mkdir -p schermate/clic$n; chown prova$n schermate/clic$n; su - prova$n -c "cd $PWD && timeout 420 bash prove/clic.sh $n $PWD/schermate" > schermate/clic$n.txt 2>&1 & done; wait
+          cat schermate/clic?.txt; python3 prove/clic-esito.py schermate
+          test "$(cat schermate/clic?.txt | grep -c 'ESITO .: TUTTO BENE')" = 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: schermate-clic, path: schermate, retention-days: 5 }
