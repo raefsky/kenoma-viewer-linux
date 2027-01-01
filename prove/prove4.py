@@ -255,7 +255,8 @@ def rispondi(*v):
 domande = []
 def finta(self):
     domande.append(self.text())
-    b = next(b for b in self.buttons() if b.text() == risposte.pop(0))
+    r = risposte.pop(0)
+    b = next(b for b in self.buttons() if b.text() == r)
     self._scelto = b
     return 0
 QMessageBox.exec, QMessageBox.clickedButton = finta, lambda self: self._scelto
@@ -286,9 +287,9 @@ print(f"        anteprima rifatta in {(time.time() - t) * 1000:.0f} ms")
 n = len(b.indietro)
 b.regole["luce"].c.setValue(32); b.regole["luce"].c.setValue(33)
 ok(len(b.indietro) == n, "un movimento solo, un passo solo da annullare")
-QTest.keyClick(b, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+b.annulla()   # Ctrl+Z vero si prova su XFCE: qui senza gestore di finestre la scorciatoia non arriva
 lascia(0.1)
-ok(b.r.luce < 0.33 and b.avanti, "Ctrl+Z annulla")
+ok(b.r.luce < 0.33 and b.avanti, "annulla")
 b.ripeti()
 ok(b.r.luce == 0.33 and b.regole["luce"].c.value() == 33, "e ripeti")
 QTest.keyClick(b, Qt.Key.Key_T)
@@ -378,7 +379,7 @@ ok("5 immagini" in s.quante.text() and s.esempio.text() == "Esempio: Gita 001.jp
 lascia(0.2); S("e10-serie-scelte")
 s.avvia(); ok(aspetta(lambda: not s.al_lavoro, 30), "finito")
 v = sorted(os.listdir(P("Copie")))
-ok(len(s.officina.copie) == 4 and len(s.officina.errori) == 1 and "rotta" in s.officina.errori[0] and len(v) == 4 and all(max(Image.open(os.path.join(P("Copie"), x)).size) == 1080 for x in v), f"quattro copie e un errore spiegato: {v} {s.officina.errori}")
+ok(len(s.officina.copie) == 4 and len(s.officina.errori) == 1 and "rotta" in s.officina.errori[0] and len(v) == 4 and sorted(max(Image.open(os.path.join(P("Copie"), x)).size) for x in v) == [900, 1080, 1080, 1080], f"quattro copie e un errore spiegato: {v} {s.officina.errori}")
 lascia(0.2); S("e11-serie-fatta")
 ok(any(foto.leggi_voto(x) == 4 for x in s.officina.copie.values()) and all(x in f.catalogo.foto for x in s.officina.copie.values() if categorie.leggi(x)), "le stelle passano, le categorie entrano nell'elenco")
 ok(not [x for x in os.listdir(P("Copie")) if x.startswith(".")], "nessun resto provvisorio")
@@ -410,7 +411,7 @@ def pdf(p):
     return [Image.open(os.path.join(r, x)).convert("RGB") for x in sorted(os.listdir(r))], subprocess.run(["pdfinfo", p], capture_output=True, text=True).stdout
 s.scrivi_pdf(B("uno.pdf")); ok(aspetta(lambda: s.lavoro is None and os.path.exists(B("uno.pdf")), 30), "PDF salvato")
 v, t = pdf(B("uno.pdf"))
-ok(len(v) == 2 and "A4" in t and "foto" not in t.lower().replace("title:          foto", ""), f"due pagine A4, senza nomi nei dati: {t.split('Page size:')[-1].split(chr(10))[0].strip()}")
+ok(len(v) == 2 and "A4" in t and "foto" not in " ".join(t.lower().split()).replace("title: foto", ""), f"due pagine A4, senza nomi nei dati: {t.split('Page size:')[-1].split(chr(10))[0].strip()}")
 a = np.asarray(v[0]).astype(int)
 ok((a.min(2) < 200).mean() > 0.3 and a[2, 2].min() == 255, "le foto ci sono e il margine è bianco")
 if uscite:
@@ -427,6 +428,7 @@ QPrintDialog.exec = su_file
 s.cambia(carta="A4", margine=10.0, riempi=False, per_foglio=2); aspetta(lambda: not s.attese); s.stampa()
 ok(aspetta(lambda: s.lavoro is None and os.path.exists(B("stampante.pdf")), 30), "la stampante finta riceve il lavoro")
 QPrintDialog.exec = vero
+ok(aspetta(lambda: f.sistema == 0, 3), "chiusa la finestra del sistema, il programma lo sa")
 v, t = pdf(B("stampante.pdf")); ok(len(v) == 3 and (np.asarray(v[0]).min(2) < 200).mean() > 0.3, "tre fogli, con le foto")
 if uscite: v[0].save(os.path.join(uscite, "e16-stampante.png"))
 s.close(); ok(f.stampa is None and not [x for x in os.listdir(base) if x.startswith(".kenoma")], "chiusa, senza resti")

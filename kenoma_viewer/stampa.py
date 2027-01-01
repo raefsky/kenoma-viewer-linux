@@ -193,6 +193,8 @@ class Stampa(QWidget):
             for s, x, aiuto in voci:
                 t = Tasto(None, s, aiuto, lambda x=x: fai(x))
                 t.setCheckable(True)
+                t.setObjectName("stretto")
+                t.setMinimumWidth(40)
                 g.append((t, x))
             self.gruppi.append((g, adesso))
             return [t for t, _ in g]

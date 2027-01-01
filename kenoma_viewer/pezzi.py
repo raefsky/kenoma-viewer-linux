@@ -169,6 +169,14 @@ class Scelta(QCheckBox):
         p.drawEllipse(QPointF(r.right() - 10 if si else r.left() + 10, r.center().y()), 6, 6)
 
 
+def dopo(padre, ms, fai):
+    """Chiama `fai` fra un po', se `padre` esiste ancora. (QTimer.singleShot con un padre in PyQt6 non c'è.)"""
+    t = QTimer(padre, singleShot=True, interval=ms)
+    t.timeout.connect(fai)
+    t.timeout.connect(t.deleteLater)
+    t.start()
+
+
 class Tasto(QToolButton):
     def __init__(self, segno=None, scritta=None, aiuto=None, fai=None, pieno=False, padre=None):
         super().__init__(padre)
@@ -187,7 +195,7 @@ class Tasto(QToolButton):
             self.clicked.connect(lambda *_: fai())
 
     def sizeHint(self):
-        return super().sizeHint() + QSize(16 if self.text() and self.toolButtonStyle() != Qt.ToolButtonStyle.ToolButtonIconOnly else 0, 0)   # con lo stile il testo verrebbe tagliato
+        return super().sizeHint() + QSize((6 if self.objectName() == "stretto" else 16) if self.text() and self.toolButtonStyle() != Qt.ToolButtonStyle.ToolButtonIconOnly else 0, 0)   # con lo stile il testo verrebbe tagliato
 
     def minimumSizeHint(self):
         return self.sizeHint()
@@ -344,7 +352,7 @@ class Domanda(QDialog):
         if self.errori % 3 == 0:   # chi va a caso deve aspettare
             self.si.setEnabled(False)
             self.male.setText("Troppi tentativi: aspetta 10 secondi.")
-            QTimer.singleShot(10_000, self, self.riprova)
+            dopo(self, 10_000, self.riprova)
 
     def riprova(self):
         self.si.setEnabled(True)
@@ -422,6 +430,8 @@ def stile(t):
     QToolButton#posto {{ background: {t.alto}; border-radius: 5px; padding: 0; }}
     QToolButton#posto:checked {{ background: {t.acc}; }}
     QToolButton:focus {{ border: 1px solid {t.accT}; padding: 6px 8px; }}
+    QToolButton#stretto {{ padding: 7px 5px; }}
+    QToolButton#stretto:focus {{ padding: 6px 4px; }}
     QToolButton[pieno="true"] {{ background: {t.acc}; color: {t.accInk}; font-weight: 600; padding: 7px 15px; }}
     QLineEdit {{ background: {t.alto}; border: 1px solid transparent; border-radius: {r}px; padding: 6px 10px; selection-background-color: {t.acc}; selection-color: {t.accInk}; }}
     QLineEdit:focus {{ border-color: {t.accT}; }}

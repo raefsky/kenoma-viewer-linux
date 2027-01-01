@@ -55,11 +55,12 @@ class PannelloSerie(Pannello):
         self.barra.setFixedHeight(6)
         x.addWidget(self.barra)
         x.addWidget(self.detto)
-        v.addWidget(self.lavoro)
         self.t_mostra = Tasto("cartella", "Mostra", "Apri la cartella delle copie", self.mostra_cartella)
+        x.addLayout(riga(None, self.t_mostra))
+        v.addWidget(self.lavoro)
         self.t_ferma = Tasto("ferma", "Interrompi", None, self.ferma)
         self.t_avvia = Tasto("riprendi", "Crea le copie", None, self.avvia, pieno=True)
-        v.addLayout(riga(self.t_mostra, None, self.t_ferma, self.t_avvia))
+        v.addLayout(riga(None, self.t_ferma, self.t_avvia))
         v.addStretch(1)
 
     @property

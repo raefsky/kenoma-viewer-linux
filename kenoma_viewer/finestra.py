@@ -15,7 +15,7 @@ from .copie import Doppioni
 from .filtri import Filtro
 from .griglia import Disegno, Elenco, Griglia
 from .intero import Intero
-from .pezzi import RISORSE, Avviso, Domanda, Pannello, Riquadro, Scelta, Stelle, Tasto, Titolo, icona, pallino, riga, scritta, sfocata, stile
+from .pezzi import RISORSE, Avviso, Domanda, Pannello, Riquadro, Scelta, Stelle, Tasto, Titolo, dopo, icona, pallino, riga, scritta, sfocata, stile
 from .ritocco import Filigrana
 from .serie import PannelloSerie
 from .stampa import Stampa
@@ -469,7 +469,8 @@ class Finestra(QWidget):
         p.v.addWidget(self.v_nota)
         self.v_mostra = Tasto("cartella", "Mostra", "Apri la cartella del video", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(self.ripresa.file))))
         self.v_ferma, self.v_esporta = Tasto("ferma", "Interrompi", None, lambda: self.ripresa.ferma()), Tasto("film", "Esporta video…", "Ctrl+E", self.esporta_video)
-        p.v.addLayout(riga(self.v_mostra, None, self.v_ferma, self.v_esporta))
+        p.v.addLayout(riga(None, self.v_mostra))
+        p.v.addLayout(riga(None, self.v_ferma, self.v_esporta))
         self.v_passo = QTimer(self, interval=300, timeout=self.segna_video)
         p.v.addStretch(1)
         return p
@@ -586,7 +587,7 @@ class Finestra(QWidget):
         largo, alto = self.width() >= 1190, self.height() >= 660
         self.tenda.setGeometry(self.rect())
         for t in (self.t_intero, self.t_show, self.t_copri, self.t_filtri, self.t_colori):
-            t.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if largo else Qt.ToolButtonStyle.ToolButtonIconOnly)
+            t.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if largo and (t is not self.t_intero or self.width() >= 1340) else Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.anteprima.setVisible(alto)
         self.giu.setFixedHeight(236 if alto else 82)
         self.posa_pannello()
@@ -955,7 +956,7 @@ class Finestra(QWidget):
         try:
             return f(*a)
         finally:
-            QTimer.singleShot(800, self, lambda: setattr(self, "sistema", self.sistema - 1))
+            dopo(self, 800, lambda: setattr(self, "sistema", self.sistema - 1))
 
     def nel_cestino(self, v):
         """Sposta i file e restituisce i percorsi di quelli andati davvero nel Cestino."""
