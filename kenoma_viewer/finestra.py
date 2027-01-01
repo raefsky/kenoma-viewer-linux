@@ -781,6 +781,9 @@ class Finestra(QWidget):
     def pagina(self):
         """Quando la cassaforte ha qualcosa da chiedere, la sua schermata sta davanti alle foto."""
         si = self.in_cassa and bool(self.cassa.schermata)
+        if si and self.tutte:   # le foto che non si vedono non devono ricevere né tasti né pulsanti; tornando si rileggono
+            self.tutte = []
+            return self.applica()
         if si:
             self.pila.setCurrentIndex(2)
         for w in (self.cerca, self.ordine, self.t_nomi, self.grandezza):
@@ -1164,8 +1167,11 @@ class Finestra(QWidget):
                         ("sfocate", "Miniature sfocate", "Si vedono solo passandoci sopra"), ("riservata", "Modalità riservata", "Non ricorda l'ultima cartella aperta")):
             c = self.p_scelte[k] = Scelta(n, self.privacy[k], a)
             c.toggled.connect(lambda si, k=k: self.cambia_privacy(k, si))
-            p.v.addWidget(c)
-            p.v.addWidget(scritta(a + ".", "dim", True))
+            x = QVBoxLayout()
+            x.setSpacing(0)
+            x.addWidget(c)
+            x.addWidget(scritta(a + ".", "dim", True))
+            p.v.addLayout(x)
         p.v.addWidget(scritta("Cartelle private", "capo"))
         self.p_cartelle = QVBoxLayout()
         self.p_cartelle.setSpacing(2)

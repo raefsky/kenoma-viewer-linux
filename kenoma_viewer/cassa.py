@@ -209,6 +209,12 @@ class Cassa(QScrollArea):
             self.uso = adesso()
         return False
 
+    def keyPressEvent(self, e):
+        """Invio e Spazio appena usati qui non devono arrivare alla finestra, che aprirebbe una foto."""
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            return e.accept()
+        super().keyPressEvent(e)
+
     @property
     def al_lavoro(self):
         return any(a and not a.finito for a in (self.aggiunta, self.riserva))
@@ -812,7 +818,13 @@ class Cassa(QScrollArea):
                 r = QRadioButton(s)
                 r.setChecked(v == a.cestina)
                 r.toggled.connect(lambda si, v=v: setattr(a, "cestina", v) if si else None)
-                self.metti(r, self.nota(n))
+                n = self.nota(n)
+                n.setContentsMargins(26, 0, 0, 0)
+                x = QVBoxLayout()
+                x.setSpacing(1)
+                x.addWidget(r)
+                x.addWidget(n)
+                self.metti(x)
         self.metti(riga(Tasto(None, "Fatto", None, self.fine_aggiunta, pieno=True), None))
 
     def s_lavoro(self, titolo, a, altro=None):
