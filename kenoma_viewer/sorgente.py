@@ -1,3 +1,6 @@
+# Kenoma Viewer per Linux
+# Copyright (C) 2026-2027 raefsky
+# SPDX-License-Identifier: GPL-3.0-or-later
 """L'unico punto da cui il programma legge il contenuto delle foto: dal disco, o decifrate in memoria dalla cassaforte."""
 import io
 import os

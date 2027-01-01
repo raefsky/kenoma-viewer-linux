@@ -1,3 +1,6 @@
+# Kenoma Viewer per Linux
+# Copyright (C) 2026-2027 raefsky
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Lo slideshow salvato come video. Il tempo è calcolato, non misurato: nessun fotogramma si perde, anche su un PC lento.
 
 I fotogrammi vanno a ffmpeg senza passare dal disco; il file compare con il suo nome solo quando è finito."""

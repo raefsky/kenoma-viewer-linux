@@ -1,3 +1,6 @@
+# Kenoma Viewer per Linux
+# Copyright (C) 2026-2027 raefsky
+# SPDX-License-Identifier: GPL-3.0-or-later
 """I colori di Kenoma Viewer: gli stessi temi della versione Mac. Qui niente Qt, così si prova da solo."""
 import math
 from dataclasses import asdict, dataclass, replace

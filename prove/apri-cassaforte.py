@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Kenoma Viewer per Linux
+# Copyright (C) 2026-2027 raefsky
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Lettore indipendente della cassaforte: scritto dal formato, senza usare il codice di Visore (solo la libreria di base).
 Serve alle prove, per dimostrare che il formato e' quello descritto. Lento. Uso: apri-cassaforte.py CARTELLA password|recupero < segreto
 Stampa per ogni foto: id, nome, SHA-256 del contenuto."""

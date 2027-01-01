@@ -1,3 +1,6 @@
+# Kenoma Viewer per Linux
+# Copyright (C) 2026-2027 raefsky
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Prove di ritocco, copie, lavori in serie, stampa e video. Solo immagini create al momento."""
 import faulthandler
 import hashlib

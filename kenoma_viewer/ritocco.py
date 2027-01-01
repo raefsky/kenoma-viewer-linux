@@ -1,3 +1,6 @@
+# Kenoma Viewer per Linux
+# Copyright (C) 2026-2027 raefsky
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Le regolazioni di una foto. Si parte sempre dall'originale, che non viene mai toccato; qui niente finestre, solo calcoli.
 
 Le immagini sono tabelle di punti (righe, colonne, 3 o 4 colori) da 8 o 16 bit."""

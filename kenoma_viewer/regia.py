@@ -1,3 +1,6 @@
+# Kenoma Viewer per Linux
+# Copyright (C) 2026-2027 raefsky
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Decide che cosa si vede in ogni istante dello slideshow. Il tempo arriva da fuori, così si può provare senza schermo."""
 import math
 import random

@@ -1,3 +1,6 @@
+# Kenoma Viewer per Linux
+# Copyright (C) 2026-2027 raefsky
+# SPDX-License-Identifier: GPL-3.0-or-later
 """La cassaforte cifrata. Il formato è lo stesso di Kenoma Viewer per Mac (versione 1) e non si cambia.
 
 Cartella:  chiavi, chiavi.copia   la chiave maestra, chiusa due volte: con la password e con la chiave di recupero

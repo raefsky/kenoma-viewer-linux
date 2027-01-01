@@ -1,3 +1,6 @@
+# Kenoma Viewer per Linux
+# Copyright (C) 2026-2027 raefsky
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Scrive le copie ritoccate. Non apre mai in scrittura un file esistente e non ne sostituisce nessuno."""
 import errno
 import io

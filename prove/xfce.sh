@@ -1,4 +1,7 @@
 #!/bin/bash
+# Kenoma Viewer per Linux
+# Copyright (C) 2026-2027 raefsky
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Apre il programma installato dentro una vera sessione XFCE e ne fa le schermate.
 set -u; U=${1:?cartella}; mkdir -p "$U"; F=$HOME/Immagini; python3 prove/immagini_finte.py "$F"
 export DISPLAY=:7 LANG=C.UTF-8 NO_AT_BRIDGE=1; Xvfb :7 -screen 0 1366x768x24 >/dev/null 2>&1 & X=$!; sleep 1

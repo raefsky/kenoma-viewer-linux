@@ -1,4 +1,7 @@
 #!/bin/sh
+# Kenoma Viewer per Linux
+# Copyright (C) 2026-2027 raefsky
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Costruisce il pacchetto .deb. Serve dpkg-deb, presente in ogni Debian e derivata.
 set -e
 cd "$(dirname "$0")"
@@ -32,7 +35,33 @@ Categories=Graphics;Viewer;Photography;
 MimeType=image/jpeg;image/png;image/webp;image/gif;image/bmp;image/tiff;image/avif;image/heif;
 StartupWMClass=kenoma-viewer
 X
-printf 'Kenoma Viewer. Uso personale, tutti i diritti riservati.\n' > "$D/usr/share/doc/kenoma-viewer/copyright"
+cat > "$D/usr/share/doc/kenoma-viewer/copyright" <<'X'
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: kenoma-viewer
+Source: https://github.com/raefsky/kenoma-viewer-linux
+
+Files: *
+Copyright: 2026-2027 raefsky
+License: GPL-3+
+
+Files: usr/share/kenoma-viewer/kenoma_viewer/risorse/* usr/share/icons/*
+Copyright: 2026-2027 raefsky
+License: Kenoma-grafica
+ Logo, fenice, icone e sfondi: tutti i diritti riservati. Non sono coperti dalla
+ GPL. Si possono ridistribuire solo inalterati e insieme a Kenoma Viewer.
+
+License: GPL-3+
+ Questo programma e' software libero: puoi ridistribuirlo e modificarlo secondo
+ i termini della GNU General Public License, versione 3 della Licenza o (a tua
+ scelta) una versione successiva, pubblicata dalla Free Software Foundation.
+ .
+ Il programma e' distribuito nella speranza che sia utile, ma SENZA ALCUNA
+ GARANZIA, nemmeno quella implicita di COMMERCIABILITA' o di IDONEITA' A UNO
+ SCOPO PARTICOLARE. Vedi la GNU General Public License per maggiori dettagli.
+ .
+ Sui sistemi Debian il testo completo si trova in
+ /usr/share/common-licenses/GPL-3.
+X
 chmod 644 "$D/usr/share/applications/kenoma-viewer.desktop" "$D/usr/share/doc/kenoma-viewer/copyright"
 cat > "$D/DEBIAN/control" <<X
 Package: kenoma-viewer
@@ -43,7 +72,8 @@ Architecture: all
 Installed-Size: $(du -sk "$D/usr" | cut -f1)
 Depends: python3 (>= 3.10), python3-pyqt6, python3-numpy, python3-pil, python3-mutagen, python3-cryptography, xdg-utils
 Recommends: qt6-image-formats-plugins, qt6-translations-l10n, kimageformat6-plugins, python3-gi, gir1.2-gdkpixbuf-2.0, heif-gdk-pixbuf, libheif-plugin-libde265, python3-pyqt6.qtmultimedia, gstreamer1.0-plugins-good, gstreamer1.0-libav, ffmpeg
-Maintainer: Kenoma Viewer <kenoma-viewer@localhost>
+Maintainer: raefsky <128406811+raefsky@users.noreply.github.com>
+Homepage: https://github.com/raefsky/kenoma-viewer-linux
 Description: visualizzatore di foto con slideshow, categorie e temi
  Sfoglia le cartelle, guarda le foto a schermo intero, legge i dati di
  scatto e i prompt delle immagini generate. Slideshow con musica,

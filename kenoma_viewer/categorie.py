@@ -1,3 +1,6 @@
+# Kenoma Viewer per Linux
+# Copyright (C) 2026-2027 raefsky
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Le categorie: ogni foto tiene i suoi nomi nell'attributo usato anche da Dolphin e Gwenview, così la seguono se cambia nome o cartella.
 Un piccolo elenco, leggibile solo da chi usa il programma, ricorda dove si trovano per mostrarle tutte insieme."""
 import errno
