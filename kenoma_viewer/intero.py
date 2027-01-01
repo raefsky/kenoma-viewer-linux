@@ -58,6 +58,7 @@ class Intero(QWidget):
             self.zoom, self.centro = None, QPointF(0.5, 0.5)
         self.stelle.mostra(self.f.voti.get(foto.percorso, 0))
         self.quante.setText(f"{self.f.corrente + 1} di {len(self.f.foto)}")
+        self.posa_barra()
         self.scrivi_nome()
         self.prendi()
         i = self.f.corrente
@@ -182,6 +183,11 @@ class Intero(QWidget):
                 p.drawPixmap(a, self.pix, QRectF(self.pix.rect()))
 
     def resizeEvent(self, e):
+        self.posa_barra()
+
+    def posa_barra(self):
+        """Larga quanto serve al suo contenuto: cambia con il numero delle foto."""
+        self.barra.layout().activate()
         self.barra.adjustSize()
         self.barra.move((self.width() - self.barra.width()) // 2, self.height() - self.barra.height() - 22)
 

@@ -463,5 +463,9 @@ def stile(t):
     QDialog, QMessageBox {{ background: {t.pan}; }}
     QDialog QPushButton {{ background: {t.alto}; border: 1px solid {t.riga}; border-radius: {r}px; padding: 7px 16px; min-width: 70px; }}
     QDialog QPushButton:default {{ background: {t.acc}; color: {t.accInk}; border-color: {t.acc}; }}
+    QDialog QAbstractItemView, QDialog QAbstractSpinBox {{ background: {t.alto}; color: {t.ink}; border: 1px solid {t.riga}; selection-background-color: {t.sel}; selection-color: {t.ink}; }}
+    QDialog QAbstractItemView::item {{ color: {t.ink}; }}
+    QDialog QAbstractItemView::item:selected {{ background: {t.sel}; color: {t.accT}; }}
+    QDialog QHeaderView::section {{ background: {t.pan}; color: {t.dim}; border: none; padding: 5px 8px; }}
     QSplitter::handle {{ background: transparent; }}
     """

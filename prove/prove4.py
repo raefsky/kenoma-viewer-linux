@@ -498,7 +498,7 @@ f.apri_ritocco(); b = f.banco; aspetta(lambda: b.immagine is not None); b.ruota(
 ok(f.banco is None, "richiudendo le cartelle private anche"); f.apri(c); aspetta(lambda: len(f.foto) > 10)
 
 print("Fine")
-scegli("foto 5.jpg"); f.apri_intero(); lascia(0.3); S("e21-intero", f.intero); QTest.keyClick(f.intero, Qt.Key.Key_R); ok(f.banco is not None and not f.intero.isVisible(), "R anche a schermo intero")
+scegli("foto 5.jpg"); f.apri_intero(); lascia(0.3); S("e21-intero", f.intero); ok(f.intero.stelle.geometry().right() < f.intero.tasti[5].x() and f.intero.barra.width() >= f.intero.barra.sizeHint().width(), "a schermo intero stelle e pulsanti non si toccano"); QTest.keyClick(f.intero, Qt.Key.Key_R); ok(f.banco is not None and not f.intero.isVisible(), "R anche a schermo intero")
 aspetta(lambda: f.banco.immagine is not None); f.banco.ruota(); rispondi("Annulla"); f.close(); ok(f.isVisible() and f.banco is not None, "uscendo con un ritocco non salvato chiede prima")
 rispondi("Chiudi senza salvare"); f.close(); ok(not f.isVisible(), "e poi si chiude")
 ok({n: impronta(P(n)) for n in prima} == prima, "gli originali sono identici a prima")
