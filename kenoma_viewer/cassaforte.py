@@ -501,11 +501,26 @@ class Cassaforte:
         except OSError as e:
             raise _guaio(e) from None
 
+    def aggiungi_dati(self, dati, nome):
+        """Come `aggiungi`, ma per una foto nata qui, che non è mai passata dal disco in chiaro."""
+        try:
+            o = os.memfd_create("kenoma", os.MFD_CLOEXEC)
+            try:
+                _tutto(o, dati)
+                os.lseek(o, 0, os.SEEK_SET)
+            except OSError:
+                os.close(o)
+                raise
+            ora = time.time() - EPOCA
+            return self._aggiungi(o, {"nome": nome, "grandezza": len(dati), "creata": ora, "modificata": ora, "aggiunta": ora}, _mai)
+        except OSError as e:
+            raise _guaio(e) from None
+
     def _aggiungi(self, origine, d, ferma):
         id, sale = os.urandom(16), os.urandom(32)
         k, nome = self._di_foto(id, sale), _testo(id)
         p, n, h, tot = os.path.join(self.dati, ".prov-" + nome), 0, hashlib.sha256(), 0
-        o = os.open(origine, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        o = origine if isinstance(origine, int) else os.open(origine, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
         try:
             f = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC, 0o600)
             try:

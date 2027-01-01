@@ -226,7 +226,7 @@ class Cassa(QScrollArea):
         ora = adesso() if ora is None else ora
         p = self.f.proiettore
         # Se il PC ha dormito nel frattempo, lo slideshow non stava andando.
-        if (p and not p.regia.ferma or self.al_lavoro) and ora - self.uso < 60:
+        if (p and not p.regia.ferma or self.al_lavoro or self.f.video_in_corso and any(sorgente.in_cassa(y.percorso) for y in self.f.ripresa.foto)) and ora - self.uso < 60:
             self.uso = ora
         if ora - self.uso >= self.minuti * 60:
             self.f.chiudi_cassaforte()

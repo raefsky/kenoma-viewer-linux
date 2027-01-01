@@ -20,7 +20,7 @@ jobs:
   prove:
     needs: pacchetto
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -33,7 +33,7 @@ jobs:
         with: { name: pacchetto, path: uscita }
       - name: Installa come farebbe una persona
         run: apt-get update -qq && apt-get install -y ./uscita/*.deb >/tmp/apt.txt 2>&1 || { tail -30 /tmp/apt.txt; apt-cache policy python3-pyqt6 python3-numpy python3-pil; exit 1; }
-      - run: apt-get install -y -qq xvfb xauth libheif-examples pulseaudio pulseaudio-utils lame libgl1-mesa-dri dbus dbus-x11 >/dev/null 2>&1; apt-get install -y -qq libheif-plugin-x265 >/dev/null 2>&1 || true; useradd -m prova; mkdir -p schermate; chown -R prova schermate; kenoma-viewer --version
+      - run: apt-get install -y -qq xvfb xauth libheif-examples pulseaudio pulseaudio-utils lame libgl1-mesa-dri dbus dbus-x11 poppler-utils >/dev/null 2>&1; apt-get install -y -qq libheif-plugin-x265 >/dev/null 2>&1 || true; useradd -m prova; mkdir -p schermate; chown -R prova schermate; kenoma-viewer --version
       - run: su prova -c 'USCITA=schermate timeout 240 xvfb-run -a -s "-screen 0 1366x768x24" python3 prove/prove.py'
       - name: Prove della 0.2, con la musica verso una scheda audio finta
         if: always()
@@ -42,9 +42,12 @@ jobs:
       - name: Prove della 0.3, privacy e cassaforte
         if: always()
         run: su prova -c 'mkdir -p schermate/privacy; USCITA=schermate/privacy timeout 240 dbus-run-session -- xvfb-run -a -s "-screen 0 1366x768x24" python3 prove/prove3.py'
+      - name: Prove della 0.4, ritocco, serie, stampa e video
+        if: always()
+        run: su prova -c 'mkdir -p schermate/ritocco; USCITA=schermate/ritocco timeout 290 xvfb-run -a -s "-screen 0 1366x768x24" python3 prove/prove4.py'
       - name: Le stesse, senza scheda grafica
         if: always() && matrix.sistema == 'debian:13'
-        run: su prova -c 'mkdir -p schermate/senza; KENOMA_GL=0 USCITA=schermate/senza timeout 240 xvfb-run -a -s "-screen 0 1366x768x24" python3 prove/prove2.py'
+        run: su prova -c 'mkdir -p schermate/senza; KENOMA_GL=0 USCITA=schermate/senza timeout 240 xvfb-run -a -s "-screen 0 1366x768x24" python3 prove/prove2.py; mkdir -p schermate/senza4; KENOMA_GL=0 USCITA=schermate/senza4 timeout 290 xvfb-run -a -s "-screen 0 1366x768x24" python3 prove/prove4.py'
       - run: apt-get remove -y -qq kenoma-viewer >/dev/null 2>&1; test ! -e /usr/share/kenoma-viewer && echo "tolto senza resti"
       - id: nome
         if: always()
@@ -63,7 +66,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: pacchetto, path: uscita }
       - run: apt-get update -qq && apt-get install -y -qq ./uscita/*.deb xfce4 xvfb dbus-x11 scrot xdotool x11-utils procps fonts-noto-core >/tmp/apt.txt 2>&1 || { tail -30 /tmp/apt.txt; exit 1; }
-      - run: useradd -m prova; mkdir -p schermate; chown -R prova schermate; su - prova -c "cd $PWD && timeout 150 bash prove/xfce.sh $PWD/schermate"
+      - run: useradd -m prova; mkdir -p schermate; chown -R prova schermate; su - prova -c "cd $PWD && timeout 170 bash prove/xfce.sh $PWD/schermate"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: schermate-xfce, path: schermate, retention-days: 5 }

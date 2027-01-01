@@ -170,78 +170,104 @@ def _disponi(f, posa, W, H, riempi):
     return (w * k / W, h * k / H), posa[1:], (w * fuori * 1.1 / W, h * fuori * 1.1 / H)
 
 
+class Pennello:
+    """Disegna una scena con la scheda grafica. Lo usano lo schermo e l'esportazione del video."""
+
+    def __init__(self, contesto, padre=None):
+        self.f, self.p, self.usati = _funzioni(contesto), _programma(padre), []
+        nomi = "a as_ b bs scalaA spostaA copriA scalaB spostaB copriB schermo verso colore ciA ciB t tipo sfondo barra spessore".split()
+        self.dove = {n: self.p.uniformLocation(n) for n in nomi}
+
+    def carica(self, x):
+        from PyQt6.QtOpenGL import QOpenGLTexture
+        v = []
+        for i in (x.nitida, x.sfocata):
+            q = QOpenGLTexture(i, QOpenGLTexture.MipMapGeneration.DontGenerateMipMaps)
+            q.setMinMagFilters(QOpenGLTexture.Filter.Linear, QOpenGLTexture.Filter.Linear)
+            q.setWrapMode(QOpenGLTexture.WrapMode.ClampToEdge)
+            v.append(q)
+        x.pronto = v
+
+    def libera(self, tieni=()):
+        for x in self.usati:
+            if x not in tieni and x.pronto:
+                for q in x.pronto:
+                    q.destroy()
+                x.pronto = None
+        self.usati = list(tieni)
+
+    def disegna(self, s, scelte, colore, W, H, spessore):
+        fogli = [x for x in (s.a, s.b) if x is not None]
+        self.libera(fogli)
+        for x in fogli:
+            if x.pronto is None:
+                self.carica(x)
+        p, d = self.p, self.dove
+        p.bind()
+        for lettera, x, posa, u in (("A", s.a, s.posa_a, 0), ("B", s.b, s.posa_b, 2)):
+            scala, sposta, copri = _disponi(x, posa, W, H, scelte.riempi)
+            for n, v in (("scala", scala), ("sposta", sposta), ("copri", copri)):
+                p.setUniformValue(d[n + lettera], QVector2D(*map(float, v)))
+            p.setUniformValue(d["ci" + lettera], 1.0 if x else 0.0)
+            if x:
+                x.pronto[0].bind(u)
+                x.pronto[1].bind(u + 1)
+        for u, n in enumerate(("a", "as_", "b", "bs")):
+            p.setUniformValue(d[n], u)
+        p.setUniformValue(d["schermo"], QVector2D(W, H))
+        p.setUniformValue(d["verso"], QVector2D(*map(float, s.verso)))
+        p.setUniformValue(d["colore"], QVector4D(colore.redF(), colore.greenF(), colore.blueF(), 1))
+        for n, v in (("t", s.t), ("tipo", s.tipo), ("sfondo", 1 if scelte.sfondo else 0), ("barra", s.barra), ("spessore", spessore)):
+            p.setUniformValue(d[n], float(v))
+        f = self.f
+        f.glDisable(0x0B71)   # profondità
+        f.glDisable(0x0BE2)   # trasparenze
+        f.glBegin(0x0004)
+        for x, y in ((-1, -1), (3, -1), (-1, 3)):
+            f.glVertex2f(float(x), float(y))
+        f.glEnd()
+        p.release()
+
+
 def _palco_gl(regia, colore, padre):
-    from PyQt6.QtOpenGL import QOpenGLTexture
     from PyQt6.QtOpenGLWidgets import QOpenGLWidget
 
     class PalcoGL(QOpenGLWidget):
         def __init__(self):
             super().__init__(padre)
-            self.regia, self.colore, self.p, self.f, self.usati = regia, QColor(colore), None, None, []
+            self.regia, self.colore, self.pennello = regia, QColor(colore), None
             self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
 
         def initializeGL(self):
-            self.f, self.p = _funzioni(self.context()), _programma(self)
-            nomi = "a as_ b bs scalaA spostaA copriA scalaB spostaB copriB schermo verso colore ciA ciB t tipo sfondo barra spessore".split()
-            self.dove = {n: self.p.uniformLocation(n) for n in nomi}
-
-        def carica(self, x):
-            v = []
-            for i in (x.nitida, x.sfocata):
-                q = QOpenGLTexture(i, QOpenGLTexture.MipMapGeneration.DontGenerateMipMaps)
-                q.setMinMagFilters(QOpenGLTexture.Filter.Linear, QOpenGLTexture.Filter.Linear)
-                q.setWrapMode(QOpenGLTexture.WrapMode.ClampToEdge)
-                v.append(q)
-            x.pronto = v
-
-        def libera(self, tieni=()):
-            for x in self.usati:
-                if x not in tieni and x.pronto:
-                    for q in x.pronto:
-                        q.destroy()
-                    x.pronto = None
-            self.usati = list(tieni)
+            self.pennello = Pennello(self.context(), self)
 
         def paintGL(self):
-            s, k = self.regia.scena(), self.devicePixelRatioF()
-            W, H = max(1, self.width() * k), max(1, self.height() * k)
-            fogli = [x for x in (s.a, s.b) if x is not None]
-            self.libera(fogli)
-            for x in fogli:
-                if x.pronto is None:
-                    self.carica(x)
-            p, d = self.p, self.dove
-            p.bind()
-            for lettera, x, posa, u in (("A", s.a, s.posa_a, 0), ("B", s.b, s.posa_b, 2)):
-                scala, sposta, copri = _disponi(x, posa, W, H, self.regia.scelte.riempi)
-                for n, v in (("scala", scala), ("sposta", sposta), ("copri", copri)):
-                    p.setUniformValue(d[n + lettera], QVector2D(*map(float, v)))
-                p.setUniformValue(d["ci" + lettera], 1.0 if x else 0.0)
-                if x:
-                    x.pronto[0].bind(u)
-                    x.pronto[1].bind(u + 1)
-            for u, n in enumerate(("a", "as_", "b", "bs")):
-                p.setUniformValue(d[n], u)
-            p.setUniformValue(d["schermo"], QVector2D(W, H))
-            p.setUniformValue(d["verso"], QVector2D(*map(float, s.verso)))
-            p.setUniformValue(d["colore"], QVector4D(self.colore.redF(), self.colore.greenF(), self.colore.blueF(), 1))
-            for n, v in (("t", s.t), ("tipo", s.tipo), ("sfondo", 1 if self.regia.scelte.sfondo else 0), ("barra", s.barra), ("spessore", 4 * k)):
-                p.setUniformValue(d[n], float(v))
-            f = self.f
-            f.glDisable(0x0B71)   # profondità
-            f.glDisable(0x0BE2)   # trasparenze
-            f.glBegin(0x0004)
-            for x, y in ((-1, -1), (3, -1), (-1, 3)):
-                f.glVertex2f(float(x), float(y))
-            f.glEnd()
-            p.release()
+            k = self.devicePixelRatioF()
+            self.pennello.disegna(self.regia.scena(), self.regia.scelte, self.colore, max(1, self.width() * k), max(1, self.height() * k), 4 * k)
 
         def chiudi(self):
-            if self.isValid():
+            if self.isValid() and self.pennello:
                 self.makeCurrent()
-                self.libera()
+                self.pennello.libera()
                 self.doneCurrent()
     return PalcoGL()
+
+
+def tela(x, W, H, scelte):
+    """La foto ferma sul suo sfondo, grande come lo schermo."""
+    m = QImage(W, H, QImage.Format.Format_RGB32)
+    m.fill(Qt.GlobalColor.black)
+    p = QPainter(m)
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    scala, _, copri = _disponi(x, (1, 0, 0), W, H, scelte.riempi)
+    dove = lambda s: QRectF(W / 2 - s[0] * W / 2, H / 2 - s[1] * H / 2, s[0] * W, s[1] * H)
+    if scelte.sfondo:
+        p.setOpacity(0.5)
+        p.drawImage(dove(copri), x.sfocata)
+        p.setOpacity(1)
+    p.drawImage(dove(scala), x.nitida)
+    p.end()
+    return m
 
 
 class PalcoSemplice(QWidget):
@@ -257,19 +283,7 @@ class PalcoSemplice(QWidget):
         k = self.devicePixelRatioF()
         W, H = max(1, round(self.width() * k)), max(1, round(self.height() * k))
         if x.pronto is None or (x.pronto.width(), x.pronto.height()) != (W, H):
-            m = QPixmap(W, H)
-            m.fill(Qt.GlobalColor.black)
-            p = QPainter(m)
-            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-            scala, _, copri = _disponi(x, (1, 0, 0), W, H, self.regia.scelte.riempi)
-            dove = lambda s: QRectF(W / 2 - s[0] * W / 2, H / 2 - s[1] * H / 2, s[0] * W, s[1] * H)
-            if self.regia.scelte.sfondo:
-                p.setOpacity(0.5)
-                p.drawImage(dove(copri), x.sfocata)
-                p.setOpacity(1)
-            p.drawImage(dove(scala), x.nitida)
-            p.end()
-            x.pronto = m
+            x.pronto = QPixmap.fromImage(tela(x, W, H, self.regia.scelte))
         return x.pronto
 
     def paintEvent(self, e):
@@ -307,23 +321,26 @@ class Cartello(QWidget):
             self.update()
 
     def paintEvent(self, e):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-        largo = self.width() - 120
-        for s, k, y, o in ((self.testi[0], 0.085, 0.47, 1), (self.testi[1], 0.026, 0.57, 0.8)):
-            f = QFont(self.font())
-            f.setBold(k > 0.05)
-            f.setPixelSize(max(14, int(self.height() * k)))
+        scrivi_cartello(QPainter(self), self.width(), self.height(), self.testi, self.luce, self.font())
+
+
+def scrivi_cartello(p, w, h, testi, luce, carattere):
+    p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+    largo = w - 120
+    for s, k, y, o in ((testi[0], 0.085, 0.47, 1), (testi[1], 0.026, 0.57, 0.8)):
+        f = QFont(carattere)
+        f.setBold(k > 0.05)
+        f.setPixelSize(max(14, int(h * k)))
+        p.setFont(f)
+        while p.fontMetrics().horizontalAdvance(s) > largo and f.pixelSize() > 16:
+            f.setPixelSize(int(f.pixelSize() * 0.9))
             p.setFont(f)
-            while p.fontMetrics().horizontalAdvance(s) > largo and f.pixelSize() > 16:
-                f.setPixelSize(int(f.pixelSize() * 0.9))
-                p.setFont(f)
-            s = p.fontMetrics().elidedText(s, Qt.TextElideMode.ElideRight, largo)
-            x = (self.width() - p.fontMetrics().horizontalAdvance(s)) / 2
-            for d, c in ((2, "black"), (0, "white")):
-                p.setPen(QColor(c))
-                p.setOpacity(self.luce * (o if c == "white" else 0.6))
-                p.drawText(QPointF(x + d, self.height() * y + d), s)
+        s = p.fontMetrics().elidedText(s, Qt.TextElideMode.ElideRight, largo)
+        x = (w - p.fontMetrics().horizontalAdvance(s)) / 2
+        for d, c in ((2, "black"), (0, "white")):
+            p.setPen(QColor(c))
+            p.setOpacity(luce * (o if c == "white" else 0.6))
+            p.drawText(QPointF(x + d, h * y + d), s)
 
 
 class Musica(QObject):

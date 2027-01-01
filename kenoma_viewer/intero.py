@@ -27,7 +27,7 @@ class Intero(QWidget):
         self.quante = scritta("", "dim")
         self.tasti = [Tasto("sinistra", None, "Precedente (←)", lambda: f.vai(-1)), Tasto("destra", None, "Successiva (→)", lambda: f.vai(1)),
                       Tasto("meno", None, "Rimpicciolisci (-)", lambda: self.ingrandisci(0.8)), Tasto("piu", None, "Ingrandisci (+)", lambda: self.ingrandisci(1.25)),
-                      Tasto("reale", "Adatta", "Adatta allo schermo o grandezza vera (Z)", self.reale), Tasto("info", None, "Informazioni (I)", self.informa),
+                      Tasto("reale", "Adatta", "Adatta allo schermo o grandezza vera (Z)", self.reale), Tasto("info", None, "Informazioni (I)", self.informa), Tasto("ritocca", None, "Ritocca (R)", f.apri_ritocco),
                       Tasto("cestino", None, "Sposta nel Cestino (Canc)", f.cestina), Tasto("chiudi", "Esci", "Torna alle miniature (Esc)", self.close)]
         x = riga(*self.tasti[:5], self.stelle, *self.tasti[5:], self.quante, stacco=2)
         x.setContentsMargins(10, 8, 14, 8)
@@ -254,6 +254,10 @@ class Intero(QWidget):
             self.f.avvia_slideshow()
         elif k == K.Key_Delete:
             self.f.cestina()
+        elif k == K.Key_R:
+            self.f.apri_ritocco()
+        elif k == K.Key_P and e.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            self.f.apri_stampa()
         elif k == K.Key_Q and e.modifiers() & Qt.KeyboardModifier.ControlModifier:
             self.close()
             self.f.close()

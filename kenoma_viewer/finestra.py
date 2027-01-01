@@ -4,10 +4,11 @@ from dataclasses import replace
 
 from PyQt6.QtCore import QFile, QFileSystemWatcher, QItemSelectionModel, QPoint, QRect, QRectF, QSize, QStandardPaths, Qt, QTimer, QUrl
 from PyQt6.QtGui import QColor, QDesktopServices, QGuiApplication, QIcon, QImage, QKeySequence, QPainter, QPixmap, QShortcut
-from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QColorDialog, QComboBox, QFileDialog, QGridLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QScrollArea,
+from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QColorDialog, QComboBox, QFileDialog, QGridLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QProgressBar, QScrollArea,
                              QSlider, QSplitter, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from . import blocco, categorie, filtri, foto as file, immagini, palco, regia, scheda, sorgente
+from . import blocco, categorie, filmato, filtri, foto as file, immagini, palco, regia, scheda, sorgente
+from .banco import Banco
 from .cassa import Cassa, Guardiano
 from .confronto import Confronto
 from .copie import Doppioni
@@ -15,6 +16,9 @@ from .filtri import Filtro
 from .griglia import Disegno, Elenco, Griglia
 from .intero import Intero
 from .pezzi import RISORSE, Avviso, Domanda, Pannello, Riquadro, Scelta, Stelle, Tasto, Titolo, icona, pallino, riga, scritta, sfocata, stile
+from .ritocco import Filigrana
+from .serie import PannelloSerie
+from .stampa import Stampa
 from .tema import KENOMA, PRONTE, Colori, Tema, vetro
 
 
@@ -124,7 +128,8 @@ class Finestra(QWidget):
         self.giro, self.intero, self.attesa, self._vetro = 0, None, None, (None, None)
         self.nomi = self.imp.leggi("nomi", False)
         self.catalogo, self.cat_di, self.filtro, self.schede, self.lettura = categorie.Catalogo(), {}, Filtro(), {}, 0
-        self.confronto = self.doppioni = self.proiettore = None
+        self.confronto = self.doppioni = self.proiettore = self.banco = self.stampa = self.ripresa = None
+        self.filigrana, self.ultimi_colori, self.video = Filigrana.da(self.imp.leggi("filigrana", {})), None, filmato.Scelte.da(self.imp.leggi("video", {}))
         self.spettacolo, self.salvati = regia.Spettacolo.da(self.imp.leggi("spettacolo", {})), [x for x in self.imp.leggi("spettacoli", []) if isinstance(x, dict) and isinstance(x.get("nome"), str) and isinstance(x.get("cartella"), str)]
         self.colori = Colori.da(self.imp.leggi("colori", None)) if self.imp.leggi("colori", None) else KENOMA[0]
         self.tema, self.paesaggio, self.vetro_piccolo = Tema(self.colori), None, None
@@ -142,7 +147,7 @@ class Finestra(QWidget):
         self.calma = QTimer(self, singleShot=True, interval=600, timeout=self.ricarica)
         self.guardia.directoryChanged.connect(lambda *_: self.calma.start())
         self.lettore.pronta.connect(self.arrivata)
-        self.scrive = QTimer(self, singleShot=True, interval=500, timeout=lambda: self.imp.scrivi(colori=self.colori.dizionario(), spettacolo=self.spettacolo.dizionario()))
+        self.scrive = QTimer(self, singleShot=True, interval=500, timeout=lambda: self.imp.scrivi(colori=self.colori.dizionario(), spettacolo=self.spettacolo.dizionario(), filigrana=self.filigrana.dizionario()))
 
     # --- Costruzione
 
@@ -157,11 +162,12 @@ class Finestra(QWidget):
         self.t_cassa = Tasto("lucchetto", "Cassaforte", "Le foto cifrate (Ctrl+J)", self.vai_cassaforte)
         self.t_cassa.setCheckable(True)
         self.t_intero = Tasto("intero", "Schermo intero", "Schermo intero (Invio)", self.apri_intero)
-        for t in (self.t_colonna, self.t_info, self.t_colori, self.t_filtri, self.t_show, self.t_privacy):
+        self.t_serie = Tasto("serie", None, "Lavori in serie (L)", self.pannello_serie)
+        for t in (self.t_colonna, self.t_info, self.t_colori, self.t_filtri, self.t_show, self.t_privacy, self.t_serie):
             t.setCheckable(True)
         barra = Riquadro(self)
         x = riga(self.t_colonna, Tasto("cartella", "Apri cartella", "Apri una cartella (Ctrl+O)", self.scegli_cartella), self.t_intero, self.t_show,
-                 Tasto("confronta", None, "Confronta da 2 a 4 foto (C)", self.confronta), Tasto("doppioni", None, "Trova i doppioni", self.apri_doppioni), Tasto("cestino", None, "Sposta nel Cestino (Canc)", self.cestina), self.t_info, None, self.t_copri, self.t_privacy, self.t_filtri, self.t_colori, stacco=3)
+                 Tasto("ritocca", None, "Ritocca (R)", self.apri_ritocco), self.t_serie, Tasto("stampa", None, "Stampa (Ctrl+P)", self.apri_stampa), Tasto("confronta", None, "Confronta da 2 a 4 foto (C)", self.confronta), Tasto("doppioni", None, "Trova i doppioni", self.apri_doppioni), Tasto("cestino", None, "Sposta nel Cestino (Canc)", self.cestina), self.t_info, None, self.t_copri, self.t_privacy, self.t_filtri, self.t_colori, stacco=3)
         x.setContentsMargins(8, 7, 8, 7)
         barra.setLayout(x)
 
@@ -303,8 +309,9 @@ class Finestra(QWidget):
         self.pan_filtri = self.costruisci_filtri()
         self.pan_show = self.costruisci_show()
         self.pan_privacy = self.costruisci_privacy()
+        self.pan_serie = PannelloSerie(self, self.pannello_serie)
         self.tenda = Tenda(self)
-        self.pannelli = ((self.pan_privacy, self.t_privacy), (self.pan, self.t_colori), (self.pan_filtri, self.t_filtri), (self.pan_show, self.t_show))
+        self.pannelli = ((self.pan_privacy, self.t_privacy), (self.pan, self.t_colori), (self.pan_filtri, self.t_filtri), (self.pan_show, self.t_show), (self.pan_serie, self.t_serie))
         self.t_colonna.setChecked(True)
         self.info.setVisible(self.imp.leggi("info", False))
         self.t_info.setChecked(self.imp.leggi("info", False))
@@ -312,7 +319,7 @@ class Finestra(QWidget):
         self.elenca_categorie()
         self.vuoto("Scegli una cartella a sinistra, oppure trascinala qui.", True)
         self.scorciatoie = []
-        for s, f in (("Ctrl+O", self.scegli_cartella), ("Ctrl+F", self.cerca.setFocus), ("Ctrl+K", self.pannello_colori), ("F5", self.ricarica), ("F9", self.colonna), ("F11", self.apri_intero), ("Ctrl+Shift+C", self.copia_file), ("Ctrl+J", self.vai_cassaforte)):
+        for s, f in (("Ctrl+O", self.scegli_cartella), ("Ctrl+F", self.cerca.setFocus), ("Ctrl+K", self.pannello_colori), ("F5", self.ricarica), ("F9", self.colonna), ("F11", self.apri_intero), ("Ctrl+Shift+C", self.copia_file), ("Ctrl+J", self.vai_cassaforte), ("Ctrl+P", self.apri_stampa), ("Ctrl+E", self.esporta_video)):
             self.scorciatoie.append(QShortcut(QKeySequence(s), self, activated=f))
         QShortcut(QKeySequence("Ctrl+Q"), self, activated=self.close)
         self.griglia.setFocus()
@@ -447,6 +454,23 @@ class Finestra(QWidget):
         self.s_nome = QLineEdit(placeholderText="Nome dello spettacolo", accessibleName="Nome dello spettacolo", maxLength=80)
         self.s_nome.returnPressed.connect(self.salva_spettacolo)
         p.v.addLayout(riga(self.s_nome, Tasto(None, "Salva", "Salva scelte e foto con questo nome", self.salva_spettacolo)))
+        p.v.addWidget(scritta("Salva come video", "capo"))
+        self.v_misura = self.tendina("Misura del video", [(f"{n}, {w}×{h}", n) for n, (w, h) in filmato.MISURE.items()], lambda x: self.cambia_video(misura=x))
+        p.v.addLayout(riga(scritta("Misura"), None, self.v_misura))
+        self.v_fluido, self.v_leggero = Scelta("Più fluido", aiuto="60 fotogrammi al secondo invece di 30"), Scelta("File più leggero", aiuto="Formato HEVC: meno adatto ai dispositivi vecchi")
+        self.v_fluido.toggled.connect(lambda si: self.cambia_video(fluido=si))
+        self.v_leggero.toggled.connect(lambda si: self.cambia_video(leggero=si))
+        for w in (self.v_fluido, self.v_leggero):
+            p.v.addWidget(w)
+            p.v.addWidget(scritta(w.toolTip() + ".", "dim", True))
+        self.v_barra, self.v_nota = QProgressBar(textVisible=False, accessibleName="Avanzamento del video"), scritta("", "dim", True)
+        self.v_barra.setFixedHeight(6)
+        p.v.addWidget(self.v_barra)
+        p.v.addWidget(self.v_nota)
+        self.v_mostra = Tasto("cartella", "Mostra", "Apri la cartella del video", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(self.ripresa.file))))
+        self.v_ferma, self.v_esporta = Tasto("ferma", "Interrompi", None, lambda: self.ripresa.ferma()), Tasto("film", "Esporta video…", "Ctrl+E", self.esporta_video)
+        p.v.addLayout(riga(self.v_mostra, None, self.v_ferma, self.v_esporta))
+        self.v_passo = QTimer(self, interval=300, timeout=self.segna_video)
         p.v.addStretch(1)
         return p
 
@@ -535,6 +559,10 @@ class Finestra(QWidget):
     def pannello_show(self):
         self.scrivi_show()
         self.apri_pannello(self.pan_show)
+
+    def pannello_serie(self):
+        self.pan_serie.segna()
+        self.apri_pannello(self.pan_serie)
 
     def apri_pannello(self, q):
         """Apre un pannello, o lo chiude se è già aperto; ce n'è uno solo per volta."""
@@ -659,6 +687,7 @@ class Finestra(QWidget):
             self.titolo.setText("Cassaforte" if self.in_cassa else self.in_categoria or os.path.basename(p.rstrip("/")) or p)
             self.s_titolo.clear()
             self.applica()
+            self.pan_serie.cartella_nuova()
             self.vuoto("Leggo la cartella…")
             for i in self.voci_albero():
                 i.setSelected(i.data(0, Qt.ItemDataRole.UserRole) == p)
@@ -832,6 +861,10 @@ class Finestra(QWidget):
         if self.intero and self.intero.isVisible():
             self.intero.mostra(x) if x else self.intero.close()
         self.s_avvia.setText(f"  Avvia le {n} selezionate" if n > 1 else "  Avvia")
+        if self.pan_serie.isVisible():
+            self.pan_serie.segna()
+        if self.pan_show.isVisible():
+            self.segna_video()
         self.scrivi_info()
 
     def arrivata(self, p):
@@ -846,7 +879,7 @@ class Finestra(QWidget):
     @property
     def davanti(self):
         """La finestra che si sta usando."""
-        return self.confronto or self.doppioni or (self.intero if self.intero and self.intero.isVisible() else self)
+        return self.banco or self.stampa or self.confronto or self.doppioni or (self.intero if self.intero and self.intero.isVisible() else self)
 
     def di(self, s):
         if self.coperto:
@@ -965,6 +998,11 @@ class Finestra(QWidget):
         m.addAction("Schermo intero", self.apri_intero)
         m.addAction("Slideshow", lambda: self.avvia_slideshow())
         m.addAction("Confronta", lambda: self.confronta())
+        m.addSeparator()
+        m.addAction("Ritocca…", self.apri_ritocco)
+        m.addAction("Stampa…", self.apri_stampa)
+        if not self.in_cassa:
+            m.addAction("Lavori in serie…", lambda: self.pan_serie.isVisible() or self.pannello_serie())
         m.addSeparator()
         m.addMenu(s)
         for n in range(6):
@@ -1128,7 +1166,7 @@ class Finestra(QWidget):
         self.griglia.viewport().update()
 
     def apri_intero(self):
-        if self.coperto or self.proiettore:
+        if self.coperto or self.proiettore or self.altrove():
             return
         if not self.scelta:
             return self.di("Prima scegli una foto.")
@@ -1147,7 +1185,7 @@ class Finestra(QWidget):
         """Si torna qui da un'altra finestra; `foto` è quella che si stava guardando."""
         if self.coperto:
             return
-        if self.confronto or self.doppioni:
+        if self.confronto or self.doppioni or self.banco or self.stampa:
             return self.davanti.activateWindow()
         if foto and foto.percorso in self.elenco.dove:
             self.scegli(self.elenco.dove[foto.percorso])
@@ -1289,6 +1327,16 @@ class Finestra(QWidget):
             self.doppioni.close()
         if self.intero and self.intero.isVisible() and self.scelta and via(self.scelta):
             self.intero.close()
+        if self.banco and via(self.banco.foto):
+            self.banco.chiudi_subito()
+        if self.stampa and any(via(x) for x in self.stampa.scelte + self.stampa.tutte):
+            self.stampa.close()
+        if self.pan_serie.officina and any(via(x) for x in self.pan_serie.officina.foto):
+            self.pan_serie.dimentica()
+        if self.ripresa and any(via(x) for x in self.ripresa.foto):
+            self.ripresa.ferma()
+            self.ripresa = None
+            self.segna_video()
         self.lettore.dimentica()
         self.schede = {x: s for x, s in self.schede.items() if not via(x)}
         self.attesa = None
@@ -1306,9 +1354,11 @@ class Finestra(QWidget):
             if w is None or w is self.doppioni:
                 break
             w.reject() if hasattr(w, "reject") else w.close()
-        for w in (self.proiettore, self.confronto, self.doppioni, self.intero):
+        for w in (self.proiettore, self.confronto, self.doppioni, self.intero, self.stampa):
             if w:
                 w.close()
+        if self.banco:
+            self.banco.hide()   # il ritocco non si perde: torna quando si scopre
         for p, t in self.pannelli:
             p.hide()
             t.setChecked(t is self.t_filtri and self.filtro.attivo)
@@ -1345,6 +1395,10 @@ class Finestra(QWidget):
             self.cassa.prima_schermata()
         elif self.cartella:
             self.ricarica()
+        if self.banco:
+            self.banco.show()
+            self.banco.activateWindow()
+            self.banco.setFocus()
 
     def programma_lasciato(self):
         if self.privacy["cambio"] and not self.sistema and QGuiApplication.applicationState() == Qt.ApplicationState.ApplicationInactive:
@@ -1359,7 +1413,7 @@ class Finestra(QWidget):
     # --- Cassaforte
 
     def vai_cassaforte(self):
-        if self.coperto or self.proiettore or self.confronto or self.doppioni:
+        if self.coperto or self.proiettore or self.confronto or self.doppioni or self.altrove():
             return
         if self.cassa.schermata != "aggiungi":
             self.cassa.schermata = None
@@ -1630,7 +1684,7 @@ class Finestra(QWidget):
     # --- Confronto e doppioni
 
     def confronta(self, foto=None, padre=None):
-        if self.coperto or self.confronto or (self.proiettore is not None):
+        if self.coperto or self.confronto or (self.proiettore is not None) or self.altrove():
             return
         v = foto or self.selezionate()
         if foto is None and len(v) < 2 and self.scelta and len(self.foto) > 1:
@@ -1647,7 +1701,7 @@ class Finestra(QWidget):
         self.confronto.setFocus()
 
     def apri_doppioni(self):
-        if self.coperto or self.doppioni or self.confronto:
+        if self.coperto or self.doppioni or self.confronto or self.altrove():
             return
         if self.in_cassa:
             return self.di("I doppioni si cercano nelle cartelle, non nella cassaforte.")
@@ -1678,6 +1732,7 @@ class Finestra(QWidget):
         self.s_titolo.setPlaceholderText(self.titolo.text())
         self.s_suono.setVisible(bool(s.musica) and palco.QMediaPlayer is not None)
         self.s_durata.setVisible(not (s.quanto_musica and s.musica))
+        self.segna_video()
         self.posa_pannello()
 
     def scrivi_show(self):
@@ -1761,7 +1816,7 @@ class Finestra(QWidget):
         self.apri(c, None, poi)
 
     def avvia_slideshow(self, foto=None):
-        if self.coperto or self.proiettore or self.confronto or self.doppioni:
+        if self.coperto or self.proiettore or self.confronto or self.doppioni or self.altrove():
             return
         scelte = self.selezionate() if len(self.selezionate()) > 1 and not (self.intero and self.intero.isVisible()) else []
         v = foto or scelte or self.foto
@@ -1793,6 +1848,147 @@ class Finestra(QWidget):
         else:
             parti()
 
+    # --- Ritocco, stampa, video
+
+    def altrove(self):
+        """Con il ritocco o la stampa aperti si torna lì: le altre finestre aspettano."""
+        w = self.banco or self.stampa
+        if w:
+            w.activateWindow()
+        return w is not None
+
+    def prima_di_aprire(self):
+        """Falso se adesso una finestra nuova non si può aprire."""
+        return not (self.coperto or self.proiettore or self.confronto or self.doppioni or self.altrove())
+
+    def spazio(self):
+        """Chiude lo schermo intero e i pannelli."""
+        if self.intero and self.intero.isVisible():
+            self.intero.close()
+        for p, t in self.pannelli:
+            if p.isVisible():
+                self.apri_pannello(p)
+
+    def apri_ritocco(self):
+        if not self.prima_di_aprire():
+            return
+        if not self.scelta:
+            return self.di("Prima scegli una foto.")
+        x = self.scelta
+        self.spazio()
+        self.banco = Banco(self, x)
+        self.banco.showMaximized() if self.isMaximized() else self.banco.show()
+        self.banco.setFocus()
+
+    def tornato_da_ritocco(self, ultima, subito):
+        if self.coperto or subito:
+            return
+        if ultima and (sorgente.in_cassa(ultima) == self.in_cassa) and self.cartella:
+            self.apri(self.cartella, ultima)
+        self.tornato()
+
+    def nata(self, p):
+        """C'è una copia nuova: se ha categorie, entra nell'elenco."""
+        c = () if sorgente.in_cassa(p) else categorie.leggi(p)
+        if c:
+            self.catalogo.visti({p: c})
+            self.elenca_categorie()
+
+    def rileggi_albero(self, c):
+        """Una cartella nuova deve comparire nell'elenco."""
+        for i in list(self.voci_albero()):
+            if i.data(0, Qt.ItemDataRole.UserRole) == os.path.dirname(c):
+                self.segna_voce(i)
+                if i.isExpanded():
+                    self.espandi(i)
+                return
+
+    def apri_stampa(self):
+        if not self.prima_di_aprire():
+            return
+        v = self.bersaglio()
+        if not v:
+            return self.di("Prima scegli una foto.")
+        self.spazio()
+        self.stampa = Stampa(self, v, list(self.foto) if len(self.foto) > len(v) else [])
+        self.stampa.showMaximized() if self.isMaximized() else self.stampa.show()
+        self.stampa.setFocus()
+
+    @property
+    def per_video(self):
+        v = self.selezionate()
+        return v if len(v) > 1 else list(self.foto)
+
+    @property
+    def video_in_corso(self):
+        return self.ripresa is not None and not self.ripresa.finito
+
+    def cambia_video(self, **k):
+        self.video = replace(self.video, **k)
+        self.imp.scrivi(video=self.video.dizionario())
+        self.segna_video()
+
+    def segna_video(self):
+        v, r, s, n = self.video, self.ripresa, self.spettacolo, len(self.per_video)
+        self.v_misura.setCurrentIndex(max(0, self.v_misura.findData(v.misura)))
+        for c, si in ((self.v_fluido, v.fluido), (self.v_leggero, v.leggero)):
+            c.blockSignals(True)
+            c.setChecked(si)
+            c.blockSignals(False)
+        prima = (self.v_barra.isHidden(), self.v_mostra.isHidden(), self.v_ferma.isHidden())
+        self.v_barra.setVisible(self.video_in_corso)
+        self.v_mostra.setVisible(bool(r and r.finito and not r.errore and not r.interrotto))
+        self.v_ferma.setVisible(self.video_in_corso)
+        self.v_esporta.setVisible(not self.video_in_corso)
+        if r:
+            self.v_barra.setMaximum(max(1, r.totale))
+            self.v_barra.setValue(r.fatti)
+            self.v_nota.setText(r.errore or ("Interrotto. Non è rimasto nessun file." if r.interrotto else f"Pronto: {os.path.basename(r.file)}" if r.finito else "Controllo le foto…" if not r.totale else "Aggiungo la musica…" if r.fatti >= r.totale and r.s.musica else f"{r.fatti * 100 // r.totale}%"))
+        elif not filmato.disponibile():
+            self.v_nota.setText("Per i video serve il programma ffmpeg: si installa con «sudo apt install ffmpeg».")
+        else:
+            d = round(filmato.durata(max(1, n), filmato.per_video(s), palco.secondi(s.musica) if s.quanto_musica else 0))
+            self.v_nota.setText(("1 foto" if n == 1 else f"{n} foto") + ", " + (f"{d} secondi" if d < 60 else f"{d // 60} min {d % 60} s" if d < 3600 else f"{d // 3600} h {d % 3600 // 60} min"))
+        if not self.video_in_corso:
+            self.v_passo.stop()
+        if prima != (self.v_barra.isHidden(), self.v_mostra.isHidden(), self.v_ferma.isHidden()):
+            QTimer.singleShot(0, self.posa_pannello)
+
+    def esporta_video(self):
+        if not self.prima_di_aprire():
+            return
+        if self.video_in_corso:
+            return self.di("Sto già preparando un video: aspetta che finisca.")
+        v, nome = self.per_video, self.s_titolo.text().strip() or self.titolo.text()
+        if not v or not self.cartella:
+            return self.di("Qui non ci sono foto da esportare.")
+        if not filmato.disponibile():
+            return self.di("Per i video serve il programma ffmpeg: si installa con «sudo apt install ffmpeg».")
+        if self.in_cassa and not self.domanda("Cassaforte", "Queste foto stanno nella cassaforte", "Il video non è cifrato: fuori dalla cassaforte lo potrà guardare chiunque.", "Esporta lo stesso", attento=True):
+            return
+        private = not self.in_cassa and any(self.blocco.privata(os.path.dirname(x.percorso)) for x in v)
+        d = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.MoviesLocation)
+        d = d if os.path.isdir(d) else os.path.expanduser("~")
+        p, _ = self.dialogo(QFileDialog.getSaveFileName, self, "Attenzione: le foto sono private, ma il video lo potrà vedere chiunque" if private else "Esporta video", os.path.join(d, nome.replace("/", "-").lstrip(".") + ".mp4"), "Video (*.mp4)")
+        if p and not self.coperto and all(sorgente.esiste(x.percorso) for x in v[:1]):
+            self.gira_video(v, p if p.lower().endswith(".mp4") else p + ".mp4", nome)
+
+    def gira_video(self, v, p, nome):
+        def fine(r):
+            if r is not self.ripresa:
+                return
+            self.segna_video()
+            if not self.pan_show.isVisible():
+                self.di(r.errore or ("Video interrotto." if r.interrotto else f"Video pronto: {os.path.basename(r.file)}"))
+        self.ripresa = filmato.Filmato(v, self.spettacolo, nome, self.video, self.tema.acc, p)
+        self.ripresa.avvia(fine)
+        self.v_passo.start()
+        if not self.pan_show.isVisible():
+            self.pannello_show()
+        self.segna_video()
+        for t in (self.v_mostra, self.v_ferma, self.v_esporta):
+            t.colora(self.tema)
+
     def keyPressEvent(self, e):
         k, K = e.key(), Qt.Key
         if self.coperto:
@@ -1820,6 +2016,10 @@ class Finestra(QWidget):
             self.menu_categorie()
         elif k == K.Key_C:
             self.confronta()
+        elif k == K.Key_R:
+            self.apri_ritocco()
+        elif k == K.Key_L:
+            self.pannello_serie()
         elif k == K.Key_S:
             self.avvia_slideshow()
         elif k == K.Key_N:
@@ -1832,9 +2032,20 @@ class Finestra(QWidget):
     def closeEvent(self, e):
         if self.cassa.al_lavoro and not self.coperto and not self.domanda("Kenoma Viewer", "Sto ancora lavorando sulla cassaforte", "Ciò che è già pronto è al sicuro, il resto no. Gli originali non sono stati toccati.", "Esci lo stesso", attento=True):
             return e.ignore()
+        serie = self.pan_serie.al_lavoro
+        if (serie or self.video_in_corso) and not self.coperto and not self.domanda("Kenoma Viewer", "Il video non è finito" if self.video_in_corso else "Le copie non sono finite", "Se esci adesso, il video non viene salvato." if self.video_in_corso else "Quelle già pronte restano.", "Esci lo stesso", attento=True):
+            return e.ignore()
+        if self.banco:
+            self.banco.chiudi_subito() if self.coperto else self.banco.close()
+            if self.banco:   # si vuole prima salvare il ritocco
+                return e.ignore()
+        for lavoro in (self.ripresa, self.pan_serie.officina):
+            if lavoro:
+                lavoro.ferma()
+                lavoro.coda.waitForDone(8000)   # si ferma da solo e toglie i suoi file provvisori
         self.chiudi_cassaforte(False)
-        self.imp.scrivi(lato=self.grandezza.value(), finestra=[self.width(), self.height(), self.isMaximized()], colori=self.colori.dizionario(), spettacolo=self.spettacolo.dizionario())
-        for w in (self.proiettore, self.confronto, self.doppioni, self.intero):
+        self.imp.scrivi(lato=self.grandezza.value(), finestra=[self.width(), self.height(), self.isMaximized()], colori=self.colori.dizionario(), spettacolo=self.spettacolo.dizionario(), filigrana=self.filigrana.dizionario())
+        for w in (self.proiettore, self.confronto, self.doppioni, self.intero, self.stampa):
             if w:
                 w.close()
         self.lettore.dimentica()

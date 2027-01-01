@@ -16,6 +16,9 @@ dbus-run-session -- bash -c '
  xdotool key ctrl+j; sleep 1.5; scrot -o "$2/xfce-12-cassaforte.png"; xdotool key n; sleep 1; scrot -o "$2/xfce-13-coperto.png"; xdotool key Return; sleep 1
  xdotool key ctrl+q; sleep 1.5; kill -0 $P 2>/dev/null && { echo "NO: non si chiude"; exit 1; }
  kenoma-viewer "$1" 2>>"$2/errori.txt" & P=$!; sleep 4
+ xdotool key r; sleep 2.5; scrot -o "$2/xfce-14-ritocco.png"; xdotool key Escape; sleep 1; xdotool key ctrl+p; sleep 2.5; scrot -o "$2/xfce-15-stampa.png"; xdotool key Escape; sleep 1; xdotool key l; sleep 1; scrot -o "$2/xfce-16-serie.png"; xdotool key Escape; sleep 0.5
+ xdotool key ctrl+q; sleep 1.5; kill -0 $P 2>/dev/null && { echo "NO: non si chiude"; exit 1; }
+ kenoma-viewer "$1" 2>>"$2/errori.txt" & P=$!; sleep 4
  xdotool key Delete; sleep 1; scrot -o "$2/xfce-7-cestino.png"; xdotool key Escape; sleep 0.5
  kill -0 $P && echo "ancora in funzione"; xdotool key ctrl+q; sleep 2; kill -0 $P 2>/dev/null && { echo "NO: non si chiude"; exit 1; }; echo "chiuso bene"; kill $S
 ' _ "$F" "$U"; R=$?; kill $X; echo "--- messaggi"; cat "$U/errori.txt"; grep -q Traceback "$U/errori.txt" && R=1; exit $R

@@ -64,6 +64,40 @@ def _icona(nome, p):
         p.drawArc(QRectF(2.5, 6.5, 19, 15), 30 * 16, 120 * 16); p.drawArc(QRectF(2.5, 2.5, 19, 15), 210 * 16, 120 * 16); E(12, 12, 2.6); L((5, 19.5), (19, 4.5))
     elif nome == "aggiungi":
         L((12, 5), (12, 19)); L((5, 12), (19, 12))
+    elif nome == "ritocca":
+        L((4.5, 19.5), (5.5, 15), (15.5, 5), (19, 8.5), (9, 18.5), (4.5, 19.5)); L((13, 7.5), (16.5, 11))
+    elif nome == "serie":
+        L((12, 3.5), (21, 8), (12, 12.5), (3, 8), (12, 3.5)); L((3, 12.2), (12, 16.7), (21, 12.2)); L((3, 16.2), (12, 20.7), (21, 16.2))
+    elif nome == "stampa":
+        L((7, 9), (7, 4), (17, 4), (17, 9)); R(3.5, 9, 17, 8); R(7, 14, 10, 6.5, 1); p.drawPoint(QPointF(17.3, 11.8))
+    elif nome in ("annulla", "ripeti"):
+        v = -1 if nome == "ripeti" else 1
+        x = lambda q: 12 + v * (q - 12)
+        L((x(8), 4.5), (x(3.8), 8.7), (x(8), 12.9)); L((x(3.8), 8.7), (x(14), 8.7)); p.drawArc(QRectF(x(14) - 5.3, 8.7, 10.6, 10.6), 90 * 16, -180 * 16 * v); L((x(14), 19.3), (x(8), 19.3))
+    elif nome in ("gira_s", "gira_d"):
+        v = -1 if nome == "gira_d" else 1
+        x = lambda q: 12 + v * (q - 12)
+        p.drawArc(QRectF(5, 5.5, 14, 14), (135 if v > 0 else 45) * 16, 270 * 16 * v); L((x(7.2), 3.2), (x(7), 7.6), (x(11.4), 7.8))
+    elif nome == "specchia":
+        L((12, 3.5), (12, 20.5)); L((9, 7), (9, 17), (3.5, 17), (9, 7)); L((15, 7), (15, 17), (20.5, 17), (15, 7))
+    elif nome == "ritaglia":
+        L((7, 3), (7, 17), (21, 17)); L((3, 7), (17, 7), (17, 21))
+    elif nome == "timbro":
+        E(12, 6.5, 3.2); L((10.5, 9.5), (9.8, 14)); L((13.5, 9.5), (14.2, 14)); R(5, 14, 14, 4, 1.5); L((6, 21), (18, 21))
+    elif nome == "occhio":
+        p.drawArc(QRectF(2.5, 6.5, 19, 15), 30 * 16, 120 * 16); p.drawArc(QRectF(2.5, 2.5, 19, 15), 210 * 16, 120 * 16); E(12, 12, 2.6)
+    elif nome == "bacchetta":
+        L((4, 20), (14, 10)); L((17, 3), (17, 7)); L((15, 5), (19, 5)); L((20, 10), (20, 13)); L((18.5, 11.5), (21.5, 11.5)); L((10, 4), (10, 6.6)); L((8.7, 5.3), (11.3, 5.3))
+    elif nome == "mezzo":
+        E(12, 12, 8.5); L((12, 3.5), (12, 20.5)); [L((12, y), (12 + (72.2 - (y - 12) ** 2) ** 0.5, y)) for y in (6.5, 9.2, 12, 14.8, 17.5)]
+    elif nome == "salva":
+        L((12, 4), (12, 15)); L((7.5, 10.8), (12, 15.3), (16.5, 10.8)); L((4.5, 15.5), (4.5, 20), (19.5, 20), (19.5, 15.5))
+    elif nome == "ferma":
+        R(6.5, 6.5, 11, 11)
+    elif nome == "film":
+        R(3, 5, 18, 14); L((7.5, 5), (7.5, 19)); L((16.5, 5), (16.5, 19)); L((7.5, 12), (16.5, 12)); L((3, 9.7), (7.5, 9.7)); L((3, 14.3), (7.5, 14.3)); L((16.5, 9.7), (21, 9.7)); L((16.5, 14.3), (21, 14.3))
+    elif nome == "foglio":
+        L((14, 3.5), (6, 3.5), (6, 20.5), (18, 20.5), (18, 7.5), (14, 3.5), (14, 7.5), (18, 7.5))
 
 
 def icona(nome, colore, lato=20):
@@ -384,6 +418,9 @@ def stile(t):
     QToolButton {{ background: transparent; border: none; border-radius: {r}px; padding: 7px 9px; }}
     QToolButton:hover {{ background: {t.alto}; }}
     QToolButton:checked {{ background: {t.sel}; color: {t.accT}; font-weight: 600; }}
+    QToolButton:disabled {{ color: {t.riga}; }}
+    QToolButton#posto {{ background: {t.alto}; border-radius: 5px; padding: 0; }}
+    QToolButton#posto:checked {{ background: {t.acc}; }}
     QToolButton:focus {{ border: 1px solid {t.accT}; padding: 6px 8px; }}
     QToolButton[pieno="true"] {{ background: {t.acc}; color: {t.accInk}; font-weight: 600; padding: 7px 15px; }}
     QLineEdit {{ background: {t.alto}; border: 1px solid transparent; border-radius: {r}px; padding: 6px 10px; selection-background-color: {t.acc}; selection-color: {t.accInk}; }}
