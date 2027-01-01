@@ -6,5 +6,5 @@ cd "$(dirname "$0")"; export PARTE=$N
 dbus-run-session -- bash -c '
  xfce4-session >/dev/null 2>&1 & S=$!
  for i in $(seq 60); do pgrep -u "$(id -u)" -x xfwm4 >/dev/null && xdotool search --class xfce4-panel >/dev/null 2>&1 && break; sleep 0.5; done; sleep 3
- python3 -B clic$PARTE.py; kill $S 2>/dev/null'
+ [ $PARTE = 1 ] && export KENOMA_GL=1; python3 -B clic$PARTE.py; kill $S 2>/dev/null'
 kill $X

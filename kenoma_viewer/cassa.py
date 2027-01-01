@@ -5,14 +5,14 @@ import time
 from datetime import datetime
 from urllib.parse import quote
 
-from PyQt6.QtCore import QEvent, QObject, QRectF, QStandardPaths, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QDesktopServices, QFont, QPainter
+from PyQt6.QtCore import QEvent, QObject, QRectF, QStandardPaths, Qt, QTimer, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QFont, QPainter
 from PyQt6.QtWidgets import (QApplication, QComboBox, QFileDialog, QGridLayout, QLabel, QLineEdit, QMessageBox, QProgressBar, QRadioButton, QScrollArea, QVBoxLayout, QWidget)
 
 from . import cassaforte, categorie, foto as file, immagini, sorgente
 from .cassaforte import Guaio
 from .doppioni import una
-from .pezzi import Scelta, Tasto, icona, riga, scritta, stile
+from .pezzi import Scelta, Tasto, apri_cartella, icona, riga, scritta, stile
 
 NOME = "Cassaforte di Kenoma Viewer"
 MINUTI = (2, 10, 30, 60)
@@ -861,7 +861,7 @@ class Cassa(QScrollArea):
         voce("Chiave di recupero", "Se perdi il foglio: la vecchia smette di valere", Tasto(None, "Creane una nuova…", None, lambda: self.vai("rinnova")))
         voce("Foto tolte", "Nessuna" if not self.tolte else f"{self.tolte}, ancora recuperabili", *([Tasto(None, "Rimetti", None, self.rimetti_tolte), Tasto(None, "Elimina…", None, self.elimina_tolte)] if self.tolte else []))
         voce("Salute delle foto", "Rilegge tutto e cerca file rovinati", Tasto(None, "Controlla", None, self.controlla))
-        voce("Dove si trova", f"{cartella_di(self.posto)} › {os.path.basename(self.posto)}", Tasto(None, "Mostra", None, lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(self.posto)))))
+        voce("Dove si trova", f"{cartella_di(self.posto)} › {os.path.basename(self.posto)}", Tasto(None, "Mostra", None, lambda: apri_cartella(os.path.dirname(self.posto), self.di)))
         voce("Copia di riserva", self.riserva_detta(), Tasto(None, "Apri…", None, self.vai_riserva))
         if not self.riserva_quando:
             self.metti(scritta("Non hai ancora una copia di riserva: se il disco si rompe, le foto sono perse.", "riquadro", True))

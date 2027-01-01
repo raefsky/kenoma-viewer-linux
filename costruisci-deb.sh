@@ -41,7 +41,7 @@ Section: graphics
 Priority: optional
 Architecture: all
 Installed-Size: $(du -sk "$D/usr" | cut -f1)
-Depends: python3 (>= 3.10), python3-pyqt6, python3-numpy, python3-pil, python3-mutagen, python3-cryptography
+Depends: python3 (>= 3.10), python3-pyqt6, python3-numpy, python3-pil, python3-mutagen, python3-cryptography, xdg-utils
 Recommends: qt6-image-formats-plugins, qt6-translations-l10n, kimageformat6-plugins, python3-gi, gir1.2-gdkpixbuf-2.0, heif-gdk-pixbuf, libheif-plugin-libde265, python3-pyqt6.qtmultimedia, gstreamer1.0-plugins-good, gstreamer1.0-libav, ffmpeg
 Maintainer: Kenoma Viewer <kenoma-viewer@localhost>
 Description: visualizzatore di foto con slideshow, categorie e temi

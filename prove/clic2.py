@@ -8,7 +8,7 @@ import immagini_finte
 from PIL import Image, ImageDraw
 from PyQt6.QtWidgets import QDialog, QMessageBox
 from kenoma_viewer import filmato
-from kenoma_viewer.banco import POSTI, RAPPORTI
+from kenoma_viewer.banco import POSTI, RAPPORTI, Nome
 
 I = os.path.join(CASA, "Immagini")
 immagini_finte.crea(I, 6)
@@ -81,7 +81,7 @@ def prova(f):
         p("Fatto", lambda: clic("Fatto"), lambda: not b().ritaglia)
         for n, k in (("Raddrizza", "angolo"), ("Luminosità", "luce"), ("Contrasto", "contrasto"), ("Ombre", "ombre"), ("Luci", "luci"), ("Calore", "calore"), ("Saturazione", "saturazione"), ("Nitidezza", "nitidezza")):
             p(n, lambda: trascina(n, 0.7), lambda: getattr(r(), k) > 0.1)
-        p("doppio clic sul cursore lo azzera", lambda: clic_su(lambda: trova("Calore", None, QSlider), volte=2), lambda: r().calore == 0)
+        p("doppio clic sul nome lo azzera", lambda: clic_su(lambda: next(x for x in b().findChildren(Nome) if x.text() == "Calore"), volte=2), lambda: r().calore == 0)
         p("Automatico", lambda: clic("Automatico"), lambda: True)
         p("Bianco e nero", lambda: clic("Bianco e nero"), lambda: r().saturazione == -1 and b().t_bn.isChecked())
         p("di nuovo a colori", lambda: clic("Bianco e nero"), lambda: r().saturazione == 0)

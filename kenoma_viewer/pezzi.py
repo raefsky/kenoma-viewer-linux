@@ -2,8 +2,8 @@
 import math
 import os
 
-from PyQt6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, QTimer, QUrl, pyqtSignal
+from PyQt6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt6.QtWidgets import QCheckBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
 RISORSE = os.path.join(os.path.dirname(__file__), "risorse")
@@ -177,6 +177,19 @@ def dopo(padre, ms, fai):
     t.start()
 
 
+def larghi(m):
+    """I pulsanti di una domanda larghi quanto la loro scritta: da soli, con questo stile, la tagliano."""
+    for b in m.buttons():
+        b.ensurePolished()
+        b.setStyleSheet(f"min-width: {max(70, b.fontMetrics().horizontalAdvance(b.text()) + 8)}px;")
+
+
+def apri_cartella(p, di):
+    """Apre una cartella nel gestore dei file; se sul PC non c'è modo di farlo, lo dice."""
+    if not QDesktopServices.openUrl(QUrl.fromLocalFile(p)):
+        di("Non riesco ad aprire il gestore dei file.")
+
+
 class Tasto(QToolButton):
     def __init__(self, segno=None, scritta=None, aiuto=None, fai=None, pieno=False, padre=None):
         super().__init__(padre)
@@ -297,6 +310,9 @@ class Pannello(Riquadro):
         self.area = QScrollArea(widgetResizable=True)
         self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.area.setWidget(self.corpo)
+        self.massimo, self.rifa = 0, QTimer(self, singleShot=True, interval=0)
+        self.rifa.timeout.connect(lambda: self.massimo and self.alto(self.massimo))
+        self.corpo.installEventFilter(self)
         v = QVBoxLayout(self)
         v.setContentsMargins(18, 16, 8, 18)
         v.setSpacing(10)
@@ -306,10 +322,18 @@ class Pannello(Riquadro):
         v.addWidget(self.area, 1)
         self.hide()
 
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.Type.LayoutRequest:   # dentro è cambiato qualcosa: l'altezza va rimisurata
+            self.rifa.start()
+        return super().eventFilter(o, e)
+
     def alto(self, massimo):
+        self.massimo = massimo
         self.v.activate()
-        w = 352 - 18 - 8
+        w = 352 - 18 - 8 - self.area.verticalScrollBar().sizeHint().width()
         h = self.v.totalHeightForWidth(w) if self.v.hasHeightForWidth() else self.v.sizeHint().height()
+        if self.corpo.minimumHeight() != h:
+            self.corpo.setMinimumHeight(h)   # se non ci sta scorre, non si schiaccia
         self.setFixedHeight(min(massimo, h + 84))
 
 
@@ -447,7 +471,7 @@ def stile(t):
     QListWidget::item:hover {{ background: {t.alto}; }}
     QListWidget::item:selected {{ background: {t.sel}; color: {t.accT}; }}
     QTreeWidget, QListView, QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; outline: none; }}
-    QTreeWidget {{ selection-background-color: transparent; }}
+    QTreeWidget {{ selection-background-color: transparent; show-decoration-selected: 0; }}
     QTreeWidget::item {{ padding: 6px 4px; border-radius: {r}px; }}
     QTreeWidget::item:hover {{ background: {t.alto}; }}
     QTreeWidget::item:selected {{ background: {t.sel}; color: {t.accT}; }}
@@ -462,6 +486,7 @@ def stile(t):
     QSlider::handle:horizontal:focus {{ background: {t.accT}; }}
     QDialog, QMessageBox {{ background: {t.pan}; }}
     QDialog QPushButton {{ background: {t.alto}; border: 1px solid {t.riga}; border-radius: {r}px; padding: 7px 16px; min-width: 70px; }}
+    QDialogButtonBox {{ dialogbuttonbox-buttons-have-icons: 0; }}
     QDialog QPushButton:default {{ background: {t.acc}; color: {t.accInk}; border-color: {t.acc}; }}
     QDialog QAbstractItemView, QDialog QAbstractSpinBox {{ background: {t.alto}; color: {t.ink}; border: 1px solid {t.riga}; selection-background-color: {t.sel}; selection-color: {t.ink}; }}
     QDialog QAbstractItemView::item {{ color: {t.ink}; }}

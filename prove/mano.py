@@ -12,7 +12,7 @@ import traceback
 
 sys.path[:0] = [os.environ.get("KENOMA", "/usr/share/kenoma-viewer"), os.path.dirname(os.path.abspath(__file__))]
 from PyQt6.QtCore import QObject, QPoint, QRect, Qt, pyqtSignal
-from PyQt6.QtWidgets import QAbstractButton, QAbstractScrollArea, QApplication, QColorDialog, QComboBox, QFileDialog, QLabel, QLineEdit, QMenu, QScrollArea, QSlider, QStyle, QStyleOptionSlider
+from PyQt6.QtWidgets import QAbstractButton, QAbstractScrollArea, QApplication, QColorDialog, QComboBox, QFileDialog, QLabel, QLineEdit, QMenu, QScrollArea, QSlider, QStyle, QStyleOptionSlider, QToolButton
 
 USCITA, CASA = os.environ["USCITA"], os.path.expanduser("~")
 visti, toccati, difetti, rotti, errori = {}, set(), {}, [], []
@@ -112,11 +112,14 @@ def guarda():
         if not w.isVisible() or w.window() is not c or w.objectName().startswith("qt_") or not nome(w) and isinstance(w, QLineEdit):
             continue
         n = nome(w)
+        if not n and isinstance(w.parentWidget(), QLineEdit):
+            continue   # la crocetta che svuota il campo è di Qt
         if w.isEnabled():
             visti.setdefault((casa_di(w), type(w).__name__, n), T["sezione"])
         if isinstance(w, QAbstractButton):
             bottoni.append((w, n))
-            if w.text() and w.width() < w.fontMetrics().horizontalAdvance(w.text().strip()) + (20 if not w.icon().isNull() and type(w).__name__ == "Tasto" else 0):
+            solo = isinstance(w, QToolButton) and w.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly
+            if w.text() and not solo and w.width() < w.fontMetrics().horizontalAdvance(w.text().strip()) + (20 if not w.icon().isNull() and type(w).__name__ == "Tasto" else 0):
                 difetti.setdefault(f"scritta tagliata: «{n}» in {casa_di(w)}", T["sezione"])
         r, p = QRect(QPoint(0, 0), w.size()), w
         while p is not c and p.parentWidget():   # tagliato di lato da chi lo contiene

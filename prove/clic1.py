@@ -63,6 +63,7 @@ def prova(f):
                 scatta(f"a3-tema-{c.nome}")
         for k in ("Chiaro", "Medio", "Scuro"):
             p(f"luce {k}", lambda: clic(k, P), lambda: f.colori.luce == k.lower() and f.t_luci[k.lower()].isChecked())
+        clic("Fenice notte", P)   # lo sfondo nei riquadri c'è solo con i temi che hanno un'immagine
         for k, n in (("tinta", "Tinta"), ("intensita", "Intensità"), ("angoli", "Angoli"), ("trasparenza", "Sfondo nei riquadri")):
             prima = gui(lambda: getattr(f.colori, k))
             p(f"cursore {n}", lambda: trascina(n, 0.8 if gui(lambda: f.cursori[k][0].value()) < 50 else 0.2, P), lambda: getattr(f.colori, k) != prima)
@@ -91,6 +92,9 @@ def prova(f):
         p("torna alla cartella", lambda: cartella("Immagini"), lambda: len(f.foto) == n0)
         prima = gui(lambda: f.catalogo.colori["Gita"])
         p("colore della categoria", lambda: (riga_di("Gita", b=3), voce("Colore", "Verde")), lambda: f.catalogo.colori["Gita"] != prima)
+        for c in ("Arancio", "Blu", "Giallo", "Rosa", "Rosso", "Turchese", "Viola", "Verde"):
+            prima = gui(lambda: f.catalogo.colori["Gita"])
+            p(f"colore {c}", lambda: (riga_di("Gita", b=3), voce("Colore", c)), lambda: f.catalogo.colori["Gita"] != prima)
         p("rinomina", lambda: (riga_di("Mare", b=3), voce("Rinomina…"), aspetta(lambda: isinstance(modale(), QInputDialog)), tasto("ctrl+a"), scrivi("Lago"), clic("OK")), lambda: "Lago" in f.catalogo.colori and "Mare" not in f.catalogo.colori)
         p("elimina, Annulla", lambda: (riga_di("Lago", b=3), voce("Elimina…"), aspetta(lambda: modale() is not None), clic("Annulla")), lambda: modale() is None and "Lago" in f.catalogo.colori)
         p("elimina", lambda: (riga_di("Lago", b=3), voce("Elimina…"), aspetta(lambda: modale() is not None), clic("Elimina")), lambda: "Lago" not in f.catalogo.colori)

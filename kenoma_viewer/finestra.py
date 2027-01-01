@@ -3,7 +3,7 @@ import os
 from dataclasses import replace
 
 from PyQt6.QtCore import QFile, QFileSystemWatcher, QItemSelectionModel, QPoint, QRect, QRectF, QSize, QStandardPaths, Qt, QTimer, QUrl
-from PyQt6.QtGui import QColor, QDesktopServices, QGuiApplication, QIcon, QImage, QKeySequence, QPainter, QPixmap, QShortcut
+from PyQt6.QtGui import QColor, QGuiApplication, QIcon, QImage, QKeySequence, QPainter, QPixmap, QShortcut
 from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QColorDialog, QComboBox, QFileDialog, QGridLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox, QProgressBar, QScrollArea,
                              QSlider, QSplitter, QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -15,7 +15,7 @@ from .copie import Doppioni
 from .filtri import Filtro
 from .griglia import Disegno, Elenco, Griglia
 from .intero import Intero
-from .pezzi import RISORSE, Avviso, Domanda, Pannello, Riquadro, Scelta, Stelle, Tasto, Titolo, dopo, icona, pallino, riga, scritta, sfocata, stile
+from .pezzi import RISORSE, Avviso, Domanda, Pannello, Riquadro, Scelta, Stelle, Tasto, Titolo, apri_cartella, dopo, icona, larghi, pallino, riga, scritta, sfocata, stile
 from .ritocco import Filigrana
 from .serie import PannelloSerie
 from .stampa import Stampa
@@ -467,7 +467,7 @@ class Finestra(QWidget):
         self.v_barra.setFixedHeight(6)
         p.v.addWidget(self.v_barra)
         p.v.addWidget(self.v_nota)
-        self.v_mostra = Tasto("cartella", "Mostra", "Apri la cartella del video", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(self.ripresa.file))))
+        self.v_mostra = Tasto("cartella", "Mostra", "Apri la cartella del video", lambda: apri_cartella(os.path.dirname(self.ripresa.file), self.di))
         self.v_ferma, self.v_esporta = Tasto("ferma", "Interrompi", None, lambda: self.ripresa.ferma()), Tasto("film", "Esporta video…", "Ctrl+E", self.esporta_video)
         p.v.addLayout(riga(None, self.v_mostra))
         p.v.addLayout(riga(None, self.v_ferma, self.v_esporta))
@@ -654,7 +654,7 @@ class Finestra(QWidget):
         if not i:
             return
         p, m = i.data(0, Qt.ItemDataRole.UserRole), QMenu(self)
-        m.addAction("Apri nel gestore dei file", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(p)))
+        m.addAction("Apri nel gestore dei file", lambda: apri_cartella(p, self.di))
         c = os.path.realpath(p)
         if c in self.blocco.private:
             m.addAction("Togli protezione…", lambda: self.togli_privata(c))
@@ -934,6 +934,7 @@ class Finestra(QWidget):
         si = m.addButton("Sposta nel Cestino", QMessageBox.ButtonRole.AcceptRole)
         m.addButton("Annulla", QMessageBox.ButtonRole.RejectRole)
         m.setDefaultButton(si)
+        larghi(m)
         m.exec()
         return m.clickedButton() is si
 
@@ -947,6 +948,7 @@ class Finestra(QWidget):
         m.setInformativeText(altro)
         a, b = m.addButton(si, QMessageBox.ButtonRole.AcceptRole), m.addButton("Annulla", QMessageBox.ButtonRole.RejectRole)
         m.setDefaultButton(b if attento else a)
+        larghi(m)
         m.exec()
         return m.clickedButton() is a
 
@@ -1017,7 +1019,7 @@ class Finestra(QWidget):
         m.addAction("Copia prompt", self.copia_prompt)
         m.addAction("Copia senza dati nascosti…", self.salva_pulita)
         if not self.in_cassa:
-            m.addAction("Apri la cartella nel gestore dei file", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(self.scelta.percorso))))
+            m.addAction("Apri la cartella nel gestore dei file", lambda: apri_cartella(os.path.dirname(self.scelta.percorso), self.di))
             m.addAction("Metti nella cassaforte…", lambda: self.cassa.aggiungi([x.percorso for x in self.bersaglio()]))
         m.addSeparator()
         m.addAction("Togli dalla cassaforte…" if self.in_cassa else "Sposta nel Cestino…", self.cestina)
@@ -1657,6 +1659,7 @@ class Finestra(QWidget):
         si = m.addButton("Elimina", QMessageBox.ButtonRole.AcceptRole)
         no = m.addButton("Annulla", QMessageBox.ButtonRole.RejectRole)
         m.setDefaultButton(no)
+        larghi(m)
         m.exec()
         if m.clickedButton() is si:
             self.cambia_categoria(n, None)

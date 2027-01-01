@@ -2,13 +2,12 @@
 import os
 from dataclasses import replace
 
-from PyQt6.QtCore import QTimer, QUrl
-from PyQt6.QtGui import QDesktopServices
+from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QFileDialog, QLineEdit, QProgressBar, QVBoxLayout, QWidget
 
 from . import uscita
 from .banco import Regola, SceltaFiligrana
-from .pezzi import Pannello, Scelta, Tasto, riga, scritta
+from .pezzi import Pannello, Scelta, Tasto, apri_cartella, riga, scritta
 from .ritocco import Ritocco
 
 
@@ -188,4 +187,4 @@ class PannelloSerie(Pannello):
             self.segna()
 
     def mostra_cartella(self):
-        QDesktopServices.openUrl(QUrl.fromLocalFile(self.officina.cartella))
+        apri_cartella(self.officina.cartella, self.f.di)

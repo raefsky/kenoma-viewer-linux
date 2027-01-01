@@ -377,7 +377,7 @@ class Banco(QWidget):
         g.addLayout(riga(self.t_verso, None, self.t_tutto), 2, 0, 1, 3)
         self.r_taglio.setLayout(g)
         v.addWidget(self.r_taglio)
-        self.r_angolo = Regola("Raddrizza", -15, 15, 10, lambda x: f"{x:.1f}°".replace(".", ","))
+        self.r_angolo = Regola("Raddrizza", -15, 15, 10, lambda x: f"{round(x, 1) + 0:.1f}°".replace(".", ","))
         self.r_angolo.mossa.connect(lambda x: self.cambia("angolo", self.r.con(angolo=x)))
         v.addWidget(self.r_angolo)
         v.addWidget(scritta("Correggi", "capo"))
